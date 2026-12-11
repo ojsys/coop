@@ -221,3 +221,128 @@ def test_each_society_is_sent_its_own_page(coop, other_coop):
 def test_the_placeholder_has_a_fallback():
     text = mailing.personalise("{{public_page}}", name="", cooperative="")
     assert text.endswith("/c/")
+
+
+# ── Find a cooperative (/cooperatives) ─────────────────────────────────────
+DIRECTORY = "/api/v1/public/directory/"
+
+
+_PHONES = iter(range(10_000, 99_999))
+
+
+def _members(coop, n, prefix):
+    out = []
+    with use_tenant(coop):
+        for i in range(n):
+            user = User.objects.create_user(
+                email=f"{prefix}{i}@example.test", full_name=f"{prefix} {i}",
+                phone=f"080500{next(_PHONES)}")
+            out.append(Membership.objects.create(
+                user=user, member_no=f"{prefix}-{i}"))
+    return out
+
+
+def _pay(coop, memberships, dues):
+    from contributions.services import record_contribution
+
+    for m in memberships:
+        record_contribution(cooperative=coop, membership=m,
+                            contribution_type=dues, amount="1000",
+                            channel="cash")
+
+
+@pytest.fixture
+def dues_for():
+    from contributions.models import ContributionType
+    from ledger.models import Account
+
+    def make(coop):
+        with use_tenant(coop):
+            return ContributionType.objects.create(
+                name="Dues", slug="dues",
+                frequency=ContributionType.Frequency.MONTHLY,
+                kind=ContributionType.Kind.MANDATORY, expected_amount="1000",
+                gl_account=Account.all_objects.get(cooperative=coop,
+                                                   code="2000"))
+    return make
+
+
+def test_the_most_active_society_ranks_first(coop, other_coop, dues_for):
+    big_idle = _members(coop, 6, "imo")
+    small_busy = _members(other_coop, 4, "aba")
+    _pay(coop, big_idle[:1], dues_for(coop))
+    _pay(other_coop, small_busy, dues_for(other_coop))
+
+    active = APIClient().get(DIRECTORY).data
+    largest = APIClient().get(DIRECTORY, {"sort": "largest"}).data
+
+    assert [r["slug"] for r in active["results"]] == ["aba", "imole"]
+    assert active["results"][0]["activity"] == "Very active"
+    assert [r["slug"] for r in largest["results"]] == ["imole", "aba"]
+
+
+def test_member_numbers_stay_private_unless_published(coop):
+    _members(coop, 3, "imo")
+    row = APIClient().get(DIRECTORY).data["results"][0]
+    assert row["member_count"] is None
+
+    Cooperative.objects.filter(pk=coop.pk).update(public_show_member_count=True)
+    row = APIClient().get(DIRECTORY).data["results"][0]
+    assert row["member_count"] == 3
+    for private in ("n_members", "n_active", "contact_email", "bank_account_no"):
+        assert private not in row
+
+
+@pytest.mark.parametrize("change", [
+    {"public_directory": False},
+    {"public_page_enabled": False},
+    {"publicly_listed": False},
+    {"status": Cooperative.Status.SUSPENDED},
+])
+def test_a_society_can_stay_out(coop, change):
+    _members(coop, 3, "imo")
+    Cooperative.objects.filter(pk=coop.pk).update(**change)
+
+    assert APIClient().get(DIRECTORY).data["count"] == 0
+
+
+def test_an_empty_society_is_not_listed_yet(coop):
+    _members(coop, 2, "imo")
+
+    assert APIClient().get(DIRECTORY).data["count"] == 0
+    assert APIClient().get(_page("imole")).status_code == 200
+
+
+def test_search_and_filters(coop, other_coop):
+    _members(coop, 3, "imo")
+    _members(other_coop, 3, "aba")
+    Cooperative.objects.filter(pk=other_coop.pk).update(
+        state="Abia", coop_type="Traders")
+
+    client = APIClient()
+    assert [r["slug"] for r in client.get(DIRECTORY, {"q": "imole"}).data["results"]] == ["imole"]
+    assert [r["slug"] for r in client.get(DIRECTORY, {"state": "abia"}).data["results"]] == ["aba"]
+    assert [r["slug"] for r in client.get(DIRECTORY, {"type": "traders"}).data["results"]] == ["aba"]
+    facets = client.get(DIRECTORY).data["facets"]
+    assert facets["states"] == ["Abia", "Lagos"]
+    assert "traders" in facets["types"]
+
+
+def test_the_directory_is_paged(coop):
+    from tenants.services import provision_cooperative
+
+    for i in range(13):
+        c = provision_cooperative(name=f"Society {i}", slug=f"society-{i}")
+        _members(c, 3, f"s{i}x")
+
+    first = APIClient().get(DIRECTORY).data
+    second = APIClient().get(DIRECTORY, {"page": 2}).data
+    assert first["count"] == 13 and len(first["results"]) == 12
+    assert len(second["results"]) == 1
+
+
+def test_the_directory_previews_as_itself(built_index, db):
+    html = APIClient().get("/cooperatives").content.decode()
+
+    assert "<title>Find a cooperative</title>" in html
+    assert 'og:title" content="Find a cooperative"' in html

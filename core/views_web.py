@@ -54,11 +54,16 @@ _PREVIEW_TAGS = {
 
 
 def _society_preview(request, html: str) -> str:
-    """A society's public page shares as that society, not as the platform.
+    """The public cooperative pages share as themselves, not as the platform.
 
     Chat apps read the served HTML and never run the SPA, so the page's own
     title and summary have to be in the head the server sends.
     """
+    if request.path.rstrip("/") == "/cooperatives":
+        return _set_preview(html, title="Find a cooperative", description=(
+            "Browse cooperatives, see how active they are and who can join, "
+            "and ask to become a member."), url=request.build_absolute_uri(
+                request.path))
     match = _SOCIETY_PAGE.match(request.path)
     if not match:
         return html
@@ -67,11 +72,13 @@ def _society_preview(request, html: str) -> str:
     society = find_public_society(match.group(1))
     if society is None:
         return html
-    values = {
-        "title": society.name,
-        "description": summary(society),
-        "url": request.build_absolute_uri(request.path),
-    }
+    return _set_preview(html, title=society.name,
+                        description=summary(society),
+                        url=request.build_absolute_uri(request.path))
+
+
+def _set_preview(html: str, *, title: str, description: str, url: str) -> str:
+    values = {"title": title, "description": description, "url": url}
     for key, names in _PREVIEW_TAGS.items():
         value = escape(values[key], quote=True)
         for name in names:
@@ -80,8 +87,7 @@ def _society_preview(request, html: str) -> str:
                 + r'"\s+content=")[^"]*(")',
                 lambda m, v=value: m.group(1) + v + m.group(2), html, count=1)
     return re.sub(r"<title>[^<]*</title>",
-                  lambda m: f"<title>{escape(society.name)}</title>", html,
-                  count=1)
+                  lambda m: f"<title>{escape(title)}</title>", html, count=1)
 
 
 # What the build's index.html names as the preview image; replaced per request.

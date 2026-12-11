@@ -160,6 +160,14 @@ class Cooperative(TimeStampedModel):
         default=True,
         help_text="List the society's active loan and savings products.",
     )
+    # Whether the society appears in the public "Find a cooperative"
+    # directory (/cooperatives). Needs the public page too: the directory only
+    # links to pages.
+    public_directory = models.BooleanField(
+        default=True,
+        help_text="List the society in the public Find a cooperative "
+                  "directory.",
+    )
 
     class Meta:
         ordering = ["name"]

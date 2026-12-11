@@ -227,6 +227,72 @@ class PublicSocietyProfileView(PublicView):
             society, context={"request": request}).data)
 
 
+class DirectorySocietySerializer(PublicSocietySerializer):
+    """A card in the Find a cooperative directory."""
+
+    logo = serializers.ImageField(read_only=True)
+    summary = serializers.SerializerMethodField()
+    verified = serializers.BooleanField(source="is_verified", read_only=True)
+    member_count = serializers.SerializerMethodField()
+    activity = serializers.SerializerMethodField()
+
+    class Meta(PublicSocietySerializer.Meta):
+        fields = PublicSocietySerializer.Meta.fields + [
+            "logo", "brand_color", "coop_type", "tagline", "summary",
+            "founded_year", "verified", "member_count", "activity",
+        ]
+
+    def get_summary(self, obj):
+        from tenants.public_page import summary
+        return summary(obj)
+
+    def get_member_count(self, obj):
+        # The ranking uses it either way; the number is shown only where the
+        # society chose to publish it.
+        return obj.n_members if obj.public_show_member_count else None
+
+    def get_activity(self, obj):
+        from tenants.public_page import activity_label
+        return activity_label(obj.n_members, obj.n_active)
+
+
+class PublicDirectoryView(PublicView):
+    """`GET /public/directory/` — Find a cooperative.
+
+    The societies that chose to be listed (public page and directory both on),
+    ranked by how many members are paying in, then by size. Paged; the
+    response also carries the states and types worth filtering by.
+
+    Query: ``q``, ``state``, ``type``, ``sort`` (active|largest|newest|name),
+    ``page``.
+    """
+
+    PAGE_SIZE = 12
+
+    def get(self, request):
+        from tenants.public_page import directory, directory_facets
+
+        params = request.query_params
+        qs = directory(q=params.get("q", "")[:100],
+                       state=params.get("state", "")[:80],
+                       coop_type=params.get("type", "")[:100],
+                       sort=params.get("sort", "active"))
+        try:
+            page = max(1, int(params.get("page", 1)))
+        except ValueError:
+            page = 1
+        total = qs.count()
+        start = (page - 1) * self.PAGE_SIZE
+        rows = list(qs[start:start + self.PAGE_SIZE])
+        return Response({
+            "count": total,
+            "page_size": self.PAGE_SIZE,
+            "results": DirectorySocietySerializer(
+                rows, many=True, context={"request": request}).data,
+            "facets": directory_facets(),
+        })
+
+
 class JoinLinkSocietySerializer(PublicSocietySerializer):
     """What an invite link shows: enough to recognise your own society."""
 

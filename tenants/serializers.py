@@ -27,7 +27,8 @@ class CooperativeSerializer(serializers.ModelSerializer):
                   "statement_footer", "join_code", "join_link_enabled",
                   "publicly_listed", "public_page_enabled", "tagline", "about",
                   "eligibility", "member_benefits", "founded_year", "website",
-                  "public_show_member_count", "public_show_products", "created_at"]
+                  "public_show_member_count", "public_show_products",
+                  "public_directory", "created_at"]
         # The cap follows the plan (Subscription.sync_member_cap); it is shown,
         # never set.
         read_only_fields = ["status", "member_cap", "publicly_listed"]
@@ -57,7 +58,8 @@ class CooperativeUpdateSerializer(serializers.ModelSerializer):
                   "statement_footer", "join_code", "join_link_enabled",
                   "publicly_listed", "public_page_enabled", "tagline", "about",
                   "eligibility", "member_benefits", "founded_year", "website",
-                  "public_show_member_count", "public_show_products"]
+                  "public_show_member_count", "public_show_products",
+                  "public_directory"]
 
     _BRANDING = ("logo", "favicon", "brand_color")
     # Set by the platform, not the society: billing follows the plan's member
