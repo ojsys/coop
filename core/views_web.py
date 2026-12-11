@@ -12,6 +12,8 @@ reach this view.
 """
 from __future__ import annotations
 
+import re
+from html import escape
 from pathlib import Path
 
 from django.conf import settings
@@ -38,7 +40,48 @@ def spa_index(request):
     from core.share_card import CARD_PATH, card_version
     card = request.build_absolute_uri(f"{CARD_PATH}?v={card_version()}")
     html = html.replace(STATIC_CARD, card)
+    html = _society_preview(request, html)
     return HttpResponse(html, content_type="text/html")
+
+
+_SOCIETY_PAGE = re.compile(r"^/c/([a-z0-9-]+)/?$", re.IGNORECASE)
+# The tags a link preview reads, with the attribute that names each.
+_PREVIEW_TAGS = {
+    "title": ("og:title", "twitter:title"),
+    "description": ("description", "og:description", "twitter:description"),
+    "url": ("og:url",),
+}
+
+
+def _society_preview(request, html: str) -> str:
+    """A society's public page shares as that society, not as the platform.
+
+    Chat apps read the served HTML and never run the SPA, so the page's own
+    title and summary have to be in the head the server sends.
+    """
+    match = _SOCIETY_PAGE.match(request.path)
+    if not match:
+        return html
+    from tenants.public_page import find_public_society, summary
+
+    society = find_public_society(match.group(1))
+    if society is None:
+        return html
+    values = {
+        "title": society.name,
+        "description": summary(society),
+        "url": request.build_absolute_uri(request.path),
+    }
+    for key, names in _PREVIEW_TAGS.items():
+        value = escape(values[key], quote=True)
+        for name in names:
+            html = re.sub(
+                r'(<meta\s+(?:name|property)="' + re.escape(name)
+                + r'"\s+content=")[^"]*(")',
+                lambda m, v=value: m.group(1) + v + m.group(2), html, count=1)
+    return re.sub(r"<title>[^<]*</title>",
+                  lambda m: f"<title>{escape(society.name)}</title>", html,
+                  count=1)
 
 
 # What the build's index.html names as the preview image; replaced per request.

@@ -20,7 +20,7 @@ from accounts.data_rights_views import (
 from accounts.join_views import (
     CooperativeSignupView, JoinLinkView, JoinRequestCreateView,
     JoinRequestViewSet, MyJoinRequestDetailView, MyJoinRequestsView,
-    PublicSocietySearchView,
+    PublicSocietyProfileView, PublicSocietySearchView,
 )
 from accounts.views import (
     MemberDocumentViewSet, MembershipViewSet, MeView, RoleViewSet,
@@ -206,6 +206,8 @@ urlpatterns = [
          PublicSubdivisionsView.as_view(), name="public-subdivisions"),
     path("public/societies/", PublicSocietySearchView.as_view(),
          name="public-societies"),
+    path("public/societies/<slug:slug>/", PublicSocietyProfileView.as_view(),
+         name="public-society"),
     # Account deletion without the app — the URL Google Play is given.
     path("public/account-deletion/", PublicDeletionRequestView.as_view(),
          name="public-account-deletion"),

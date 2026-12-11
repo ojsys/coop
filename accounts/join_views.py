@@ -171,6 +171,62 @@ class PublicSocietySearchView(PublicView):
         return Response(PublicSocietySerializer(societies, many=True).data)
 
 
+class PublicSocietyProfileSerializer(PublicSocietySerializer):
+    """A society's public page (tenants.public_page)."""
+
+    logo = serializers.ImageField(read_only=True)
+    summary = serializers.SerializerMethodField()
+    verified = serializers.SerializerMethodField()
+    member_count = serializers.SerializerMethodField()
+    products = serializers.SerializerMethodField()
+
+    class Meta(PublicSocietySerializer.Meta):
+        fields = PublicSocietySerializer.Meta.fields + [
+            "logo", "brand_color", "coop_type", "registration_no",
+            "tagline", "about", "eligibility", "member_benefits",
+            "founded_year", "website", "contact_email", "contact_phone",
+            "contact_address", "summary", "verified", "member_count",
+            "products",
+        ]
+
+    def get_summary(self, obj):
+        from tenants.public_page import summary
+        return summary(obj)
+
+    def get_verified(self, obj):
+        from tenants.verification import is_verified
+        return is_verified(obj)
+
+    def get_member_count(self, obj):
+        if not obj.public_show_member_count:
+            return None
+        from tenants.public_page import member_count
+        return member_count(obj)
+
+    def get_products(self, obj):
+        if not obj.public_show_products:
+            return None
+        from tenants.public_page import products
+        return products(obj)
+
+
+class PublicSocietyProfileView(PublicView):
+    """`GET /public/societies/<slug>/` — a society's public page.
+
+    A society that is not live, that the platform unlisted or whose officers
+    switched the page off answers 404, the same as one that does not exist.
+    """
+
+    def get(self, request, slug):
+        from tenants.public_page import find_public_society
+
+        society = find_public_society(slug)
+        if society is None:
+            raise Http404
+        return Response(PublicSocietyProfileSerializer(
+            society, context={"request": request}).data)
+
+
 class JoinLinkSocietySerializer(PublicSocietySerializer):
     """What an invite link shows: enough to recognise your own society."""
 

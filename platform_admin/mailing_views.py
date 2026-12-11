@@ -12,6 +12,7 @@ officers (``platform_admin.mailing``).
 """
 from __future__ import annotations
 
+from django.conf import settings
 from django.db.models import Count, Q
 from rest_framework import serializers, status
 from rest_framework.decorators import action
@@ -143,7 +144,9 @@ class PlatformEmailViewSet(PlatformViewSetBase):
             return _error("Write a subject and a message first.")
         ok = mailing.send_one(email, address=request.user.email,
                               name=request.user.full_name,
-                              cooperative_name="Your Cooperative")
+                              cooperative_name="Your Cooperative",
+                              public_page=(settings.SITE_URL.rstrip("/")
+                                           + "/c/your-cooperative"))
         if not ok:
             return Response({"detail": "The test could not be sent — check "
                                        "the mail settings."}, status=502)

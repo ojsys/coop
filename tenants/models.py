@@ -127,6 +127,40 @@ class Cooperative(TimeStampedModel):
         help_text="Show in the member signup search.",
     )
 
+    # The society's public page, /c/<slug>: what a would-be member reads
+    # before asking to join. Written by the society's officers; everything
+    # here is public, so none of it should be anything they would not print
+    # on a flyer. Hidden when the officers switch it off, when the platform
+    # unlists the society, or when the society is not live.
+    public_page_enabled = models.BooleanField(
+        default=True,
+        help_text="Show the society's public page at /c/<slug>.",
+    )
+    tagline = models.CharField(
+        max_length=160, blank=True,
+        help_text="One line under the name, e.g. 'Savings and loans for "
+                  "market traders in Ibadan'.",
+    )
+    about = models.TextField(
+        blank=True, help_text="Who the society is and what it does.")
+    eligibility = models.TextField(
+        blank=True,
+        help_text="Who can join and what it takes: fees, share capital, "
+                  "minimum savings, documents.",
+    )
+    member_benefits = models.TextField(
+        blank=True, help_text="What members get.")
+    founded_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    website = models.URLField(max_length=200, blank=True)
+    public_show_member_count = models.BooleanField(
+        default=False,
+        help_text="Show how many active members the society has.",
+    )
+    public_show_products = models.BooleanField(
+        default=True,
+        help_text="List the society's active loan and savings products.",
+    )
+
     class Meta:
         ordering = ["name"]
 

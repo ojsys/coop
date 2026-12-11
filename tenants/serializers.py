@@ -25,7 +25,9 @@ class CooperativeSerializer(serializers.ModelSerializer):
                   "bank_account_name", "bank_account_no",
                   "contact_email", "contact_phone", "contact_address",
                   "statement_footer", "join_code", "join_link_enabled",
-                  "publicly_listed", "created_at"]
+                  "publicly_listed", "public_page_enabled", "tagline", "about",
+                  "eligibility", "member_benefits", "founded_year", "website",
+                  "public_show_member_count", "public_show_products", "created_at"]
         # The cap follows the plan (Subscription.sync_member_cap); it is shown,
         # never set.
         read_only_fields = ["status", "member_cap", "publicly_listed"]
@@ -53,7 +55,9 @@ class CooperativeUpdateSerializer(serializers.ModelSerializer):
                   "favicon",
                   "contact_email", "contact_phone", "contact_address",
                   "statement_footer", "join_code", "join_link_enabled",
-                  "publicly_listed"]
+                  "publicly_listed", "public_page_enabled", "tagline", "about",
+                  "eligibility", "member_benefits", "founded_year", "website",
+                  "public_show_member_count", "public_show_products"]
 
     _BRANDING = ("logo", "favicon", "brand_color")
     # Set by the platform, not the society: billing follows the plan's member
@@ -63,6 +67,35 @@ class CooperativeUpdateSerializer(serializers.ModelSerializer):
     # Unlisting is the platform's call: it is how a look-alike society is taken
     # out of strangers' searches.
     _PLATFORM_ONLY = ("tier", "publicly_listed")
+
+    # The public page's free text. Long enough for a proper description, short
+    # enough that the page stays a page.
+    PUBLIC_TEXT_LIMIT = 3000
+
+    def _public_text(self, value):
+        value = (value or "").strip()
+        if len(value) > self.PUBLIC_TEXT_LIMIT:
+            raise serializers.ValidationError(
+                f"Keep this under {self.PUBLIC_TEXT_LIMIT:,} characters.")
+        return value
+
+    def validate_about(self, value):
+        return self._public_text(value)
+
+    def validate_eligibility(self, value):
+        return self._public_text(value)
+
+    def validate_member_benefits(self, value):
+        return self._public_text(value)
+
+    def validate_founded_year(self, value):
+        if value is None:
+            return value
+        from django.utils import timezone
+
+        if not 1800 <= value <= timezone.now().year:
+            raise serializers.ValidationError("Give the year it was founded.")
+        return value
 
     def validate_join_code(self, value):
         """The tail of the society's invite link: /join/<code>.

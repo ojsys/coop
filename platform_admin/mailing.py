@@ -24,6 +24,7 @@ from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 from communications.formatting import render_body
+from tenants.public_page import public_page_url
 from platform_admin.models import (PlatformEmail, PlatformEmailRecipient,
                                    Subscription)
 
@@ -116,18 +117,28 @@ def recipients_for(email: PlatformEmail) -> list[Recipient]:
 
 
 # ── What it says ───────────────────────────────────────────────────────────
-def personalise(text: str, *, name: str, cooperative: str) -> str:
+def personalise(text: str, *, name: str, cooperative: str,
+                public_page: str = "") -> str:
+    """Fill in the placeholders. ``{{public_page}}`` is the address of the
+    recipient's cooperative's public page (tenants.public_page), so one
+    message can send every society to its own."""
+    from django.conf import settings
+
+    page = public_page or settings.SITE_URL.rstrip("/") + "/c/"
     return (text.replace("{{name}}", name or "there")
-            .replace("{{cooperative}}", cooperative or "your cooperative"))
+            .replace("{{cooperative}}", cooperative or "your cooperative")
+            .replace("{{public_page}}", page))
 
 
 def send_one(email: PlatformEmail, *, address, name="", cooperative_name="",
-             connection=None) -> bool:
+             public_page="", connection=None) -> bool:
     from communications.email import send_branded_email
 
     subject = personalise(email.subject, name=name,
-                          cooperative=cooperative_name)
-    body = personalise(email.body, name=name, cooperative=cooperative_name)
+                          cooperative=cooperative_name,
+                          public_page=public_page)
+    body = personalise(email.body, name=name, cooperative=cooperative_name,
+                       public_page=public_page)
     return send_branded_email(
         to=address, subject=subject, template="emails/platform_message.html",
         connection=connection,
@@ -197,6 +208,8 @@ def deliver_pending(email: PlatformEmail, *,
             ok = send_one(email, address=row.address, name=row.name,
                           cooperative_name=(row.cooperative.name
                                             if row.cooperative else ""),
+                          public_page=(public_page_url(row.cooperative)
+                                       if row.cooperative else ""),
                           connection=connection)
             row.status = (PlatformEmailRecipient.Status.SENT if ok
                           else PlatformEmailRecipient.Status.FAILED)
