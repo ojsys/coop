@@ -14,6 +14,7 @@ These guard the properties that are easy to break silently:
 """
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -51,7 +52,7 @@ from platform_admin.models import (Domain, Incident, Invoice, LegalDocument,
                                    ProviderCheck, ProviderStatus, SiteContent,
                                    SiteFeature, SiteGalleryImage, SiteShowcase,
                                    SiteStep, SiteTrustBadge, Subscription,
-                                   AppDownloadTally,
+                                   AppDownloadTally, FeaturedPlacement,
                                    SupportTicket)
 from savings.models import SavingsGoal, SavingsProduct, Withdrawal
 from tenants.models import BankDetailChange, Cooperative, CooperativeDocument
@@ -306,6 +307,10 @@ def dataset(coop, member, dues_type, member_funds):
         user=User.objects.create_user(email="lead@startupripple.co",
                                       full_name="Onboarding Lead"),
     )
+    FeaturedPlacement.objects.create(
+        cooperative=coop, days=30, amount=Decimal("15000"),
+        status=FeaturedPlacement.Status.PAID, starts_at=now,
+        ends_at=now + timedelta(days=30), paid_at=now)
     platform_email = PlatformEmail.objects.create(
         subject="New feature", body="Hello {{name}}.",
         status=PlatformEmail.Status.SENT)

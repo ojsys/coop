@@ -550,6 +550,15 @@ class PlatformProfile(TimeStampedModel):
                   'switch tracking off entirely.',
     )
 
+    # Find a cooperative (/cooperatives): how long its top list is, and how
+    # many of those places paid featuring may take at once. The rest are
+    # earned by activity, so the list never becomes all advertising.
+    directory_top_size = models.PositiveSmallIntegerField(
+        default=15, help_text="How many cooperatives the top list shows.")
+    featured_slots = models.PositiveSmallIntegerField(
+        default=5,
+        help_text="How many of those places paid featuring may take at once.")
+
     def __str__(self) -> str:
         return self.name
 
@@ -1226,3 +1235,82 @@ class PlatformEmailRecipient(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.address} · {self.email}"
+
+
+# ── Featured placement on Find a cooperative ────────────────────────────────
+class FeaturedPackage(TimeStampedModel):
+    """What a society can buy: a number of days at the top of the directory."""
+
+    name = models.CharField(max_length=80)
+    days = models.PositiveSmallIntegerField()
+    price = models.DecimalField(max_digits=12, decimal_places=2)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["days", "price"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.days} days)"
+
+
+class FeaturedPlacement(TimeStampedModel):
+    """One period a society is featured — bought, or granted by the platform.
+
+    Dates are fixed when it is paid, not when checkout starts: until then it
+    holds no slot, and the slot it was quoted may have gone. While all slots
+    are taken a paid placement waits for the next one to free up.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting payment"
+        PAID = "paid", "Paid"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class Source(models.TextChoices):
+        PURCHASE = "purchase", "Bought"
+        COMPLIMENTARY = "complimentary", "Granted by the platform"
+
+    cooperative = models.ForeignKey(
+        "tenants.Cooperative", on_delete=models.CASCADE,
+        related_name="featured_placements")
+    package = models.ForeignKey(FeaturedPackage, on_delete=models.SET_NULL,
+                                null=True, blank=True, related_name="+")
+    days = models.PositiveSmallIntegerField()
+    amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    currency = models.CharField(max_length=3, default=settings.DEFAULT_CURRENCY)
+    status = models.CharField(max_length=10, choices=Status.choices,
+                              default=Status.PENDING)
+    source = models.CharField(max_length=14, choices=Source.choices,
+                              default=Source.PURCHASE)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    psp_reference = models.CharField(max_length=60, blank=True, db_index=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="+")
+    note = models.CharField(max_length=255, blank=True)
+    # Visits to the society's public page while this placement was live.
+    page_views = models.PositiveIntegerField(default=0)
+    reminded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "starts_at", "ends_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.cooperative} featured {self.days}d ({self.status})"
+
+    @property
+    def phase(self) -> str:
+        """pending | scheduled | live | ended | cancelled."""
+        if self.status == self.Status.CANCELLED:
+            return "cancelled"
+        if self.status == self.Status.PENDING:
+            return "pending"
+        now = timezone.now()
+        if self.starts_at and now < self.starts_at:
+            return "scheduled"
+        if self.ends_at and now >= self.ends_at:
+            return "ended"
+        return "live"

@@ -49,6 +49,17 @@ class Command(BaseCommand):
 
         report = run_billing_cycle(dry_run=dry_run, cooperative=coop)
 
+        # Featured placements on Find a cooperative ride the same daily job.
+        if not dry_run and coop is None:
+            from platform_admin.featured import (recheck_pending,
+                                                 send_ending_reminders)
+            settled = recheck_pending()
+            reminded = send_ending_reminders()
+            if settled or reminded:
+                self.stdout.write(
+                    f"Featured: {settled} payment(s) confirmed, {reminded} "
+                    f"ending reminder(s) sent.")
+
         verb = "would be" if dry_run else "were"
         for key, label in (("rechecked", "settled after checking Paystack"),
                            ("issued", "invoiced"), ("overdue", "marked overdue"),

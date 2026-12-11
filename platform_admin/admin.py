@@ -12,7 +12,8 @@ from django.contrib import admin, messages
 from django.db import models
 from django.utils.html import format_html
 
-from platform_admin.models import (AppDownloadTally, Domain, Incident,
+from platform_admin.models import (AppDownloadTally, FeaturedPackage,
+                                   FeaturedPlacement, Domain, Incident,
                                    PlatformEmail, PlatformEmailRecipient,
                                    Invoice, LegalDocument,
                                    NotificationTemplate, OnboardingItem, Plan,
@@ -248,7 +249,9 @@ class PlatformProfileAdminForm(forms.ModelForm):
 
     class Meta:
         model = PlatformProfile
-        fields = "__all__"
+        # The directory's top list and paid slots are set on the platform's
+        # Featured page, which checks one against the other.
+        exclude = ["directory_top_size", "featured_slots"]
 
     def clean_ga_measurement_id(self):
         from platform_admin.analytics import extract_measurement_id
@@ -619,4 +622,25 @@ class PlatformEmailAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(FeaturedPackage)
+class FeaturedPackageAdmin(admin.ModelAdmin):
+    list_display = ("name", "days", "price", "active")
+    list_editable = ("active",)
+
+
+@admin.register(FeaturedPlacement)
+class FeaturedPlacementAdmin(admin.ModelAdmin):
+    """Read-mostly: sell, grant and cancel from the platform's Featured page,
+    which keeps the slot rules and the audit trail."""
+
+    list_display = ("cooperative", "days", "amount", "status", "source",
+                    "starts_at", "ends_at", "page_views")
+    list_filter = ("status", "source")
+    search_fields = ("cooperative__name", "psp_reference")
+    readonly_fields = [f.name for f in FeaturedPlacement._meta.fields]
+
+    def has_add_permission(self, request):
         return False

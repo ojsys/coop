@@ -20,7 +20,8 @@ from accounts.data_rights_views import (
 from accounts.join_views import (
     CooperativeSignupView, JoinLinkView, JoinRequestCreateView,
     JoinRequestViewSet, MyJoinRequestDetailView, MyJoinRequestsView,
-    PublicDirectoryView, PublicSocietyProfileView, PublicSocietySearchView,
+    PublicDirectoryTopView, PublicDirectoryView, PublicSocietyProfileView,
+    PublicSocietySearchView,
 )
 from accounts.views import (
     MemberDocumentViewSet, MembershipViewSet, MeView, RoleViewSet,
@@ -72,6 +73,10 @@ from savings.views import (SavingsGoalViewSet, SavingsProductViewSet,
                           WithdrawalViewSet)
 from platform_admin.mailing_views import PlatformEmailViewSet
 from platform_admin.renew_views import SubscriptionRenewView
+from platform_admin.featured_views import (
+    FeaturedOverviewView, FeaturedPackageViewSet, FeaturedPlacementViewSet,
+    FeaturedPurchaseView, FeaturedSettingsView, FeaturedVerifyView,
+)
 from tenants.verification_views import (
     CooperativeDocumentViewSet, PlatformVerificationViewSet,
     VerificationViewSet,
@@ -146,6 +151,10 @@ router.register("me/withdrawals", MemberWithdrawalViewSet,
 
 # Platform-admin (Startup Ripple) operational surfaces
 router.register("plans", PlanViewSet, basename="plan")
+router.register("featured-packages", FeaturedPackageViewSet,
+                basename="featured-package")
+router.register("featured-placements", FeaturedPlacementViewSet,
+                basename="featured-placement")
 router.register("subscriptions", SubscriptionViewSet, basename="subscription")
 router.register("invoices", InvoiceViewSet, basename="invoice")
 router.register("onboarding-items", OnboardingItemViewSet,
@@ -210,6 +219,8 @@ urlpatterns = [
          name="public-society"),
     path("public/directory/", PublicDirectoryView.as_view(),
          name="public-directory"),
+    path("public/directory/top/", PublicDirectoryTopView.as_view(),
+         name="public-directory-top"),
     # Account deletion without the app — the URL Google Play is given.
     path("public/account-deletion/", PublicDeletionRequestView.as_view(),
          name="public-account-deletion"),
@@ -235,6 +246,14 @@ urlpatterns = [
          name="public-invoice-pay"),
     path("subscription/renew/", SubscriptionRenewView.as_view(),
          name="subscription-renew"),
+    # Featured placement on Find a cooperative: console and platform.
+    path("featured/", FeaturedOverviewView.as_view(), name="featured"),
+    path("featured/purchase/", FeaturedPurchaseView.as_view(),
+         name="featured-purchase"),
+    path("featured/verify/", FeaturedVerifyView.as_view(),
+         name="featured-verify"),
+    path("featured-settings/", FeaturedSettingsView.as_view(),
+         name="featured-settings"),
     path("me/profile/", MemberProfileView.as_view(), name="me-profile"),
     path("me/password/", PasswordChangeView.as_view(), name="me-password"),
     path("me/referrer/", MyReferrerView.as_view(), name="me-referrer"),

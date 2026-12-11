@@ -1084,6 +1084,10 @@ def ingest_webhook(*, provider_name: str, raw_body: bytes, headers) -> PaymentEv
     # society is back in its console without anyone marking it paid.
     if event.reference.startswith("SUB-"):
         return handle_invoice_event(event=event, payload=payload)
+    # Featured placement on Find a cooperative: also the platform's own money.
+    if event.reference.startswith("FEAT-"):
+        from platform_admin.featured import handle_event
+        return handle_event(event=event, payload=payload)
 
     cooperative = _resolve_cooperative(event)
     payment = PaymentEvent(

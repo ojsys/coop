@@ -223,6 +223,8 @@ class PublicSocietyProfileView(PublicView):
         society = find_public_society(slug)
         if society is None:
             raise Http404
+        from platform_admin.featured import count_page_view
+        count_page_view(society)
         return Response(PublicSocietyProfileSerializer(
             society, context={"request": request}).data)
 
@@ -235,12 +237,19 @@ class DirectorySocietySerializer(PublicSocietySerializer):
     verified = serializers.BooleanField(source="is_verified", read_only=True)
     member_count = serializers.SerializerMethodField()
     activity = serializers.SerializerMethodField()
+    featured = serializers.SerializerMethodField()
 
     class Meta(PublicSocietySerializer.Meta):
         fields = PublicSocietySerializer.Meta.fields + [
             "logo", "brand_color", "coop_type", "tagline", "summary",
             "founded_year", "verified", "member_count", "activity",
+            "featured",
         ]
+
+    def get_featured(self, obj):
+        if hasattr(obj, "featured"):
+            return obj.featured
+        return obj.pk in self.context.get("featured_ids", ())
 
     def get_summary(self, obj):
         from tenants.public_page import summary
@@ -284,13 +293,31 @@ class PublicDirectoryView(PublicView):
         total = qs.count()
         start = (page - 1) * self.PAGE_SIZE
         rows = list(qs[start:start + self.PAGE_SIZE])
+        from platform_admin.featured import featured_cooperative_ids
+
         return Response({
             "count": total,
             "page_size": self.PAGE_SIZE,
             "results": DirectorySocietySerializer(
-                rows, many=True, context={"request": request}).data,
+                rows, many=True, context={
+                    "request": request,
+                    "featured_ids": set(featured_cooperative_ids())}).data,
             "facets": directory_facets(),
         })
+
+
+class PublicDirectoryTopView(PublicView):
+    """`GET /public/directory/top/` — the top list on Find a cooperative.
+
+    Featured (paid) societies first, then the most active; see
+    ``tenants.public_page.top_list``.
+    """
+
+    def get(self, request):
+        from tenants.public_page import top_list
+
+        return Response({"results": DirectorySocietySerializer(
+            top_list(), many=True, context={"request": request}).data})
 
 
 class JoinLinkSocietySerializer(PublicSocietySerializer):

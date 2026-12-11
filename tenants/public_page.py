@@ -172,3 +172,28 @@ def directory_facets() -> dict:
                     for t in qs.values_list("coop_type", flat=True)
                     if t and t.strip()})
     return {"states": states, "types": types}
+
+
+def top_list() -> list:
+    """The directory's top list: featured societies first, then the most
+    active, ``PlatformProfile.directory_top_size`` in all.
+
+    A featured society still has to be one the directory would show (live,
+    listed, page and directory both on) but not the minimum member count: it
+    paid for the place. Each society carries ``featured`` for the badge.
+    """
+    from platform_admin.featured import featured_cooperative_ids
+    from platform_admin.models import PlatformProfile
+
+    size = PlatformProfile.load().directory_top_size
+    featured_ids = featured_cooperative_ids()
+    by_id = {c.pk: c for c in _annotated(directory_societies())
+             .filter(pk__in=featured_ids)}
+    featured = [by_id[i] for i in featured_ids if i in by_id][:size]
+    for c in featured:
+        c.featured = True
+    rest = list(directory().exclude(pk__in=[c.pk for c in featured])
+                [:max(0, size - len(featured))])
+    for c in rest:
+        c.featured = False
+    return featured + rest
