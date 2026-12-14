@@ -364,6 +364,41 @@ def send_payout(*, cooperative, amount, debit_account, kind, object_id=None,
         requested_by=actor,
     )
 
+    lines = [
+        # `membership` matters: the member statement is built from ledger
+        # entries tagged with it, so a loan disbursed electronically would
+        # be missing from the borrower's own statement without this, while
+        # a cash one appeared.
+        Line(account=debit_account, debit=amount, membership=membership,
+             description=reason or ""),
+        Line(account=wallet, credit=amount,
+             description=f"Payout {reference}"),
+        *(extra_lines or []),
+    ]
+
+    # Fraud checks, before the provider is called: a high finding holds the
+    # payout here. The journal is still posted, so the money is set aside and
+    # a second payout cannot spend it while the platform decides.
+    from risk.services import screen
+
+    alert = screen(_payout_movement(payout, membership=membership,
+                                    actor=actor, account_name=account_name))
+    if alert is not None and alert.is_held:
+        payout.journal = post_journal(
+            cooperative=cooperative, reference=reference,
+            memo=reason or f"{payout.get_kind_display()} {reference}",
+            created_by=actor, lines=lines)
+        payout.status = Payout.Status.HELD
+        payout.save()
+        record_action(
+            cooperative=cooperative, actor=actor,
+            action="payment.payout_held", entity=payout,
+            after={"reference": reference, "amount": str(amount),
+                   "kind": kind, "alert": alert.pk,
+                   "destination": payout.describe()},
+        )
+        return payout
+
     provider = get_provider(provider_name)
     recipient = provider.create_transfer_recipient(
         name=account_name or destination_account_no,
@@ -380,17 +415,7 @@ def send_payout(*, cooperative, amount, debit_account, kind, object_id=None,
         reference=reference,
         memo=reason or f"{payout.get_kind_display()} {reference}",
         created_by=actor,
-        lines=[
-            # `membership` matters: the member statement is built from ledger
-            # entries tagged with it, so a loan disbursed electronically would
-            # be missing from the borrower's own statement without this, while
-            # a cash one appeared.
-            Line(account=debit_account, debit=amount, membership=membership,
-                 description=reason or ""),
-            Line(account=wallet, credit=amount,
-                 description=f"Payout {reference}"),
-            *(extra_lines or []),
-        ],
+        lines=lines,
     )
 
     reported = (result.get("status") or "pending").lower()
@@ -419,6 +444,137 @@ def send_payout(*, cooperative, amount, debit_account, kind, object_id=None,
         after={"reference": reference, "amount": str(amount),
                "kind": kind, "status": payout.status,
                "destination": payout.describe()},
+    )
+    return payout
+
+
+def _payout_movement(payout, *, membership, actor, account_name):
+    """Describe a payout for the fraud rules."""
+    from payments.models import Payout
+    from risk.models import Subject
+    from risk.rules import Movement
+
+    loan = None
+    if payout.kind == Payout.Kind.LOAN and payout.object_id:
+        from loans.models import Loan
+
+        loan = Loan.all_objects.filter(pk=payout.object_id).first()
+    wallet = payout.kind == Payout.Kind.WALLET_WITHDRAWAL
+    return Movement(
+        cooperative=payout.cooperative,
+        subject_kind=Subject.PAYOUT,
+        subject_id=payout.pk,
+        amount=payout.amount,
+        summary=(f"{payout.get_kind_display()} {payout.reference} · "
+                 f"{payout.describe()}"),
+        # A wallet withdrawal pays no member's request: the society is taking
+        # its own float back. That is what "not tied to a user activity" means.
+        linked=not wallet,
+        beneficiary=membership,
+        destination_account_no=payout.destination_account_no,
+        destination_bank_code=payout.destination_bank_code,
+        expected_name=account_name,
+        actor=actor,
+        loan=loan,
+        extra={"wallet_withdrawal": wallet},
+    )
+
+
+@transaction.atomic
+def release_held_payout(payout, *, actor=None):
+    """Send a payout the platform has cleared. Called from risk.release.
+
+    The journal was posted when it was held, so this only calls the provider
+    and then does what send_payout would have: a loan is marked disbursed once
+    the transfer is accepted, and a refusal reverses the journal as any failed
+    payout does.
+    """
+    from django.utils import timezone
+
+    from audit.services import record_action
+    from payments.models import Payout
+    from tenants.models import Cooperative
+
+    Cooperative.objects.select_for_update().filter(
+        pk=payout.cooperative_id).first()
+    payout = Payout.all_objects.select_for_update().get(pk=payout.pk)
+    if payout.status != Payout.Status.HELD:
+        raise PayoutError("Only a held payout can be released.")
+
+    loan = None
+    if payout.kind == Payout.Kind.LOAN and payout.object_id:
+        from loans.models import Loan
+
+        loan = Loan.all_objects.filter(pk=payout.object_id).first()
+        if loan is None or loan.status != Loan.Status.APPROVED:
+            raise PayoutError(
+                "The loan this payout is for is no longer approved, so it "
+                "cannot be sent. Block it instead.")
+
+    provider = get_provider(payout.provider)
+    recipient = provider.create_transfer_recipient(
+        name=payout.destination_account_name or payout.destination_account_no,
+        account_number=payout.destination_account_no,
+        bank_code=payout.destination_bank_code,
+    )
+    result = provider.initiate_transfer(
+        amount=payout.amount, recipient_code=recipient,
+        reference=payout.reference, reason=payout.reason)
+
+    reported = (result.get("status") or "pending").lower()
+    payout.recipient_code = recipient or ""
+    payout.transfer_code = result.get("transfer_code") or ""
+    payout.sent_at = timezone.now()
+    payout.status = Payout.Status.PENDING
+    payout.save()
+
+    if loan is not None and reported not in ("failed", "reversed"):
+        from loans.services import _finalise_disbursement
+
+        _finalise_disbursement(loan, payout.journal)
+
+    record_action(
+        cooperative=payout.cooperative, actor=actor,
+        action="payment.payout_released", entity=payout,
+        after={"reference": payout.reference, "amount": str(payout.amount)},
+    )
+    if reported in _FINAL_STATUSES:
+        return _apply_transfer_status(payout, reported,
+                                      raw=result.get("raw") or {},
+                                      actor=actor)
+    payout.payload = result.get("raw") or {}
+    payout.save(update_fields=["payload", "updated_at"])
+    return payout
+
+
+@transaction.atomic
+def block_held_payout(payout, *, actor=None, reason=""):
+    """Stop a held payout: the money goes back to the wallet, and a loan it
+    was paying is rejected so it cannot be paid some other way."""
+    from audit.services import record_action
+    from ledger.services import reverse_journal
+    from payments.models import Payout
+
+    payout = Payout.all_objects.select_for_update().get(pk=payout.pk)
+    if payout.status != Payout.Status.HELD:
+        raise PayoutError("Only a held payout can be blocked.")
+    if payout.journal_id and not payout.reversal_journal_id:
+        payout.reversal_journal = reverse_journal(
+            payout.journal, created_by=actor,
+            memo=f"Payout {payout.reference} blocked")
+    payout.status = Payout.Status.FAILED
+    payout.failure_reason = (reason or "Blocked by the platform")[:255]
+    payout.save(update_fields=["status", "reversal_journal",
+                               "failure_reason", "updated_at"])
+
+    if payout.kind == Payout.Kind.LOAN and payout.object_id:
+        from risk.services import _reject_loan
+
+        _reject_loan(payout.object_id, reason=reason)
+    record_action(
+        cooperative=payout.cooperative, actor=actor,
+        action="payment.payout_blocked", entity=payout,
+        after={"reference": payout.reference, "reason": payout.failure_reason},
     )
     return payout
 

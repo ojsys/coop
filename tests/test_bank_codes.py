@@ -268,8 +268,12 @@ def test_the_recorded_code_makes_a_loan_payable(coop, member):
 def test_an_officer_may_correct_bank_details_while_a_loan_is_live(coop, member):
     """Members are blocked from this (it would redirect a vetted payout), but an
     officer must be able to fix a mistyped account — otherwise a loan approved
-    against bad details can never be paid at all."""
+    against bad details can never be paid at all. Replacing an account takes a
+    second officer, so one officer cannot redirect a member's money alone."""
     from decimal import Decimal
+
+    from approvals.models import ApprovalRequest
+    from approvals.services import decide_request
 
     from loans.models import Loan, LoanProduct
 
@@ -296,7 +300,17 @@ def test_an_officer_may_correct_bank_details_while_a_loan_is_live(coop, member):
 
     assert resp.status_code == 200, resp.content
     member.refresh_from_db()
+    assert member.bank_code == "058"  # not yet: it waits for a second officer
+    assert resp.json()["pending_bank_change"]["bank_code"] == "044"
+
+    request_obj = ApprovalRequest.all_objects.get(
+        action=ApprovalRequest.Action.MEMBER_BANK_UPDATE)
+    decide_request(request_obj, actor=_officer(coop, "tre3@imole.coop",
+                                               Role.TREASURER),
+                   approve=True)
+    member.refresh_from_db()
     assert member.bank_code == "044"
+    assert member.bank_account_no == "0123456789"
 
 
 def test_a_member_cannot_change_bank_details_while_a_loan_is_live(coop, member):

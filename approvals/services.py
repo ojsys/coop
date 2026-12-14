@@ -92,7 +92,29 @@ def _resolve(cooperative, action, object_id):
         if withdrawal.is_paid:
             raise ApprovalError("That withdrawal has already been paid.")
         return withdrawal, withdrawal.describe()
+    if action == ApprovalRequest.Action.MEMBER_BANK_UPDATE:
+        from accounts.models import MemberBankChange
+
+        change = MemberBankChange.all_objects.filter(
+            cooperative=cooperative, id=object_id).first()
+        if change is None:
+            raise ApprovalError("Proposed bank details not found.")
+        if change.is_applied:
+            raise ApprovalError("Those bank details have already been applied.")
+        return change, change.describe()
     raise ApprovalError("Unknown action.")
+
+
+# What each money action is about, for the fraud gate in decide_request.
+def _risk_subject(request_obj):
+    from approvals.models import ApprovalRequest
+    from risk.models import Subject
+
+    return {
+        ApprovalRequest.Action.LOAN_APPROVE: Subject.LOAN,
+        ApprovalRequest.Action.LOAN_DISBURSE: Subject.LOAN,
+        ApprovalRequest.Action.SAVINGS_WITHDRAW: Subject.WITHDRAWAL,
+    }.get(request_obj.action)
 
 
 def submit_request(*, cooperative, action, object_id, requested_by, note=""):
@@ -151,7 +173,24 @@ def decide_request(request_obj, *, actor, approve):
     # loan's own auto_disbursement_error: the ledger is the durable record.
     request_obj.outcome = None
     if approve:
-        request_obj.outcome = _execute(request_obj, actor)
+        subject = _risk_subject(request_obj)
+        if subject is not None:
+            from risk.services import blocking_reason
+
+            reason = blocking_reason(subject, request_obj.object_id)
+            if reason:
+                raise ApprovalError(reason)
+        from risk.rules import self_approved, via_approvals
+
+        # The payout this triggers is screened three calls down; it needs to
+        # know it came through the queue, and whether only the maker looked.
+        token = self_approved.set(self_decided)
+        queue_token = via_approvals.set(True)
+        try:
+            request_obj.outcome = _execute(request_obj, actor)
+        finally:
+            via_approvals.reset(queue_token)
+            self_approved.reset(token)
         request_obj.status = ApprovalRequest.Status.APPROVED
     else:
         request_obj.status = ApprovalRequest.Status.REJECTED
@@ -178,8 +217,11 @@ def _execute(request_obj, actor):
     target, _ = _resolve(request_obj.cooperative, request_obj.action,
                          request_obj.object_id)
     if request_obj.action == ApprovalRequest.Action.LOAN_APPROVE:
-        from loans.services import approve_loan
-        loan = approve_loan(target, actor=actor, approve=True)
+        from loans.services import LoanError, approve_loan
+        try:
+            loan = approve_loan(target, actor=actor, approve=True)
+        except LoanError as exc:
+            raise ApprovalError(str(exc)) from exc
         if loan.auto_disbursement_error:
             return {"message": loan.auto_disbursement_error,
                     "wallet_shortfall": loan.auto_disbursement_shortfall}
@@ -187,8 +229,11 @@ def _execute(request_obj, actor):
             return {"message": "Approved and paid to the member's bank.",
                     "wallet_shortfall": None}
     elif request_obj.action == ApprovalRequest.Action.LOAN_DISBURSE:
-        from loans.services import disburse_loan
-        disburse_loan(target, actor=actor)
+        from loans.services import LoanError, disburse_loan
+        try:
+            disburse_loan(target, actor=actor)
+        except LoanError as exc:
+            raise ApprovalError(str(exc)) from exc
     elif request_obj.action == ApprovalRequest.Action.DIVIDEND_POST:
         from dividends.services import DividendError, post_dividend
         try:
@@ -205,4 +250,12 @@ def _execute(request_obj, actor):
         # a member's balance can fall between proposal and approval, and two
         # pending withdrawals could otherwise overdraw them together.
         from savings.services import pay_withdrawal
-        pay_withdrawal(target, actor=actor)
+        withdrawal = pay_withdrawal(target, actor=actor)
+        if getattr(withdrawal, "held_alert", None) is not None:
+            return {"message": (
+                "Approved, but held for review by the platform team after a "
+                "fraud check. It is not recorded as paid: do not pay the "
+                "member until it is released."), "wallet_shortfall": None}
+    elif request_obj.action == ApprovalRequest.Action.MEMBER_BANK_UPDATE:
+        from accounts.bank_changes import apply_member_bank_change
+        apply_member_bank_change(target, actor=actor)

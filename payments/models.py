@@ -205,6 +205,10 @@ class Payout(TenantScopedModel, TimeStampedModel):
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"          # created, provider not yet called
+        # Stopped by the fraud checks before the provider was called. The
+        # wallet is already debited, so the money is set aside; the platform
+        # releases it (sent) or blocks it (journal reversed).
+        HELD = "held", "Held for review"
         PENDING = "pending", "Sent — pending"  # provider accepted, in flight
         SUCCESS = "success", "Paid"
         FAILED = "failed", "Failed"
@@ -284,6 +288,10 @@ class Payout(TenantScopedModel, TimeStampedModel):
         "recheck" action asks the provider about.
         """
         return self.status in {self.Status.QUEUED, self.Status.PENDING}
+
+    @property
+    def is_held(self) -> bool:
+        return self.status == self.Status.HELD
 
     def describe(self) -> str:
         bank = self.destination_bank_name or "unknown bank"

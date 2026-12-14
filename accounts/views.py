@@ -81,8 +81,17 @@ class MembershipViewSet(TenantScopedViewMixin, viewsets.ModelViewSet):
     # query however large the society.
 
     def get_queryset(self):
+        from django.db.models import Prefetch
+
+        from accounts.models import MemberBankChange
+
         qs = Membership.with_list_figures(
-            Membership.objects.select_related("user", "role", "verified_by"))
+            Membership.objects.select_related("user", "role", "verified_by")
+            .prefetch_related(Prefetch(
+                "bank_changes",
+                queryset=MemberBankChange.all_objects.filter(
+                    applied_at__isnull=True).order_by("-created_at"),
+                to_attr="pending_bank_changes")))
         if not is_office_holder(self.request.user, self.request):
             qs = qs.filter(user=self.request.user)
         status = self.request.query_params.get("status")

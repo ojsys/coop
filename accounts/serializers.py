@@ -222,6 +222,7 @@ class MembershipSerializer(serializers.ModelSerializer):
     verification_missing = serializers.ListField(
         child=serializers.CharField(), read_only=True)
     verification_withdrawn = serializers.SerializerMethodField()
+    pending_bank_change = serializers.SerializerMethodField()
     profile_percent = serializers.IntegerField(read_only=True)
     profile_steps = serializers.ListField(child=serializers.DictField(),
                                           read_only=True)
@@ -246,10 +247,26 @@ class MembershipSerializer(serializers.ModelSerializer):
                   "verification_note", "verification_missing",
                   "verification_withdrawn", "profile_percent",
                   "profile_steps", "verified_by_name", "verified_at",
-                  "has_password"]
+                  "has_password", "pending_bank_change", "bank_changed_at"]
         # Assigned by the platform when someone is added, never typed or
         # changed: see accounts.join_services.next_member_no.
-        read_only_fields = ["verified_at", "member_no"]
+        read_only_fields = ["verified_at", "member_no", "bank_changed_at"]
+
+    def get_pending_bank_change(self, obj):
+        """An officer's replacement awaiting a second officer, if any."""
+        prefetched = getattr(obj, "pending_bank_changes", None)
+        if prefetched is not None:
+            change = prefetched[0] if prefetched else None
+        else:
+            from accounts.bank_changes import pending_change
+
+            change = pending_change(obj)
+        if change is None:
+            return None
+        return {"id": change.pk, "bank_name": change.bank_name,
+                "bank_code": change.bank_code,
+                "bank_account_no": change.bank_account_no,
+                "requested_at": change.created_at}
 
     def get_verification_withdrawn(self, obj) -> bool:
         return obj.verification == Membership.Verification.REVOKED
@@ -428,13 +445,38 @@ class MembershipSerializer(serializers.ModelSerializer):
         if user_data:
             user.save()
 
-        bank_touched = any(
+        from accounts.bank_changes import (BANK_FIELDS, mark_changed,
+                                           needs_approval,
+                                           propose_member_bank_change)
+
+        request = self.context.get("request")
+        actor = getattr(request, "user", None)
+        bank_changed = any(
             field in validated_data
-            for field in ("bank_name", "bank_code", "bank_account_no"))
+            and (validated_data[field] or "") != (getattr(instance, field) or "")
+            for field in BANK_FIELDS)
+        proposed = None
+        if (bank_changed and not self.edits_own_record
+                and needs_approval(instance, validated_data)):
+            # Replacing an account an officer did not set alone: held back for
+            # a second officer, while everything else on the form saves.
+            proposed = {f: validated_data.pop(f) for f in BANK_FIELDS
+                        if f in validated_data}
+            bank_changed = False
+        bank_touched = any(field in validated_data for field in BANK_FIELDS)
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
+
+        if proposed is not None:
+            propose_member_bank_change(instance, actor=actor,
+                                       proposed=proposed)
+            # The list prefetch was taken before this existed; drop it so the
+            # response shows the proposal just made.
+            instance.__dict__.pop("pending_bank_changes", None)
+        if bank_changed:
+            mark_changed(instance, actor=actor)
 
         # An officer correcting bank details must refresh a pending loan's
         # destination exactly as the member's own edit does. Without this the

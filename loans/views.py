@@ -91,6 +91,13 @@ class LoanViewSet(TenantScopedViewMixin, viewsets.ModelViewSet):
         rather than discovering an unpaid approved loan days later.
         """
         loan = self.get_object()
+
+        from loans.services import needs_second_officer
+
+        if needs_second_officer(loan) and loan.status == Loan.Status.PENDING:
+            # Not refused: sent to the queue for a second officer, which is
+            # what the officer would have to do next anyway.
+            return self._send_to_approvals(request, loan)
         try:
             approve_loan(loan, actor=request.user, approve=True)
         except LoanError as exc:
@@ -109,6 +116,29 @@ class LoanViewSet(TenantScopedViewMixin, viewsets.ModelViewSet):
         data["wallet_shortfall"] = shortfall
         data["payout_reference"] = payout.reference if payout else None
         return Response(data)
+
+    def _send_to_approvals(self, request, loan):
+        from approvals.models import ApprovalRequest
+        from approvals.services import ApprovalError, submit_request
+
+        pending = ApprovalRequest.objects.filter(
+            action=ApprovalRequest.Action.LOAN_APPROVE, object_id=loan.id,
+            status=ApprovalRequest.Status.PENDING).first()
+        if pending is None:
+            try:
+                pending = submit_request(
+                    cooperative=loan.cooperative,
+                    action=ApprovalRequest.Action.LOAN_APPROVE,
+                    object_id=loan.id, requested_by=request.user)
+            except ApprovalError as exc:
+                return Response({"detail": str(exc)}, status=400)
+        data = self.get_serializer(loan).data
+        data["sent_to_approvals"] = True
+        data["approval_request"] = pending.id
+        data["detail"] = (
+            "Loans of this size need a second officer, so this was sent to "
+            "Approvals. Another officer approves it there.")
+        return Response(data, status=202)
 
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):

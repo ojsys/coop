@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'loans',
     'approvals',
     'referrals',
+    'risk',
 ]
 
 MIDDLEWARE = [

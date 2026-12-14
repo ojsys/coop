@@ -69,6 +69,7 @@ from core.public_views import (
 )
 from core.reference_views import ReferenceView
 from reports.views import ReportsViewSet
+from risk.views import MemberWitnessViewSet, PlatformRiskAlertViewSet
 from savings.views import (SavingsGoalViewSet, SavingsProductViewSet,
                           WithdrawalViewSet)
 from platform_admin.mailing_views import PlatformEmailViewSet
@@ -146,6 +147,10 @@ router.register("me/savings-goals", MemberSavingsGoalViewSet,
 router.register("me/savings-products", MemberSavingsProductViewSet,
                 basename="me-savings-product")
 router.register("me/dividends", MemberDividendViewSet, basename="me-dividend")
+router.register("me/witness-checks", MemberWitnessViewSet,
+                basename="me-witness-check")
+router.register("platform-risk-alerts", PlatformRiskAlertViewSet,
+                basename="platform-risk-alert")
 router.register("me/withdrawals", MemberWithdrawalViewSet,
                 basename="me-withdrawal")
 

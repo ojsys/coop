@@ -257,8 +257,11 @@ def test_an_approved_loans_snapshot_is_never_refreshed(coop, member, product):
 
 # ── An officer can still correct a mistake ──────────────────────────────────
 def test_an_officer_can_correct_details_for_a_live_loan(coop, banked, product):
-    """A mistyped account number has to be fixable. Officer writes to /members/
-    are privileged and audited."""
+    """A mistyped account number has to be fixable — with a second officer
+    approving the replacement, so one officer cannot redirect it alone."""
+    from approvals.models import ApprovalRequest
+    from approvals.services import decide_request
+
     with use_tenant(coop):
         Loan.objects.create(membership=banked, product=product,
                             principal=Decimal("50000"),
@@ -270,6 +273,14 @@ def test_an_officer_can_correct_details_for_a_live_loan(coop, banked, product):
         format="json", **_h(coop))
 
     assert resp.status_code == 200, resp.content
+    banked.refresh_from_db()
+    assert banked.bank_account_no == "0123456789"  # waiting for approval
+
+    request_obj = ApprovalRequest.all_objects.get(
+        action=ApprovalRequest.Action.MEMBER_BANK_UPDATE)
+    decide_request(request_obj, actor=_officer(coop, "tre@imole.coop",
+                                               Role.TREASURER),
+                   approve=True)
     banked.refresh_from_db()
     assert banked.bank_account_no == "0123456780"
 

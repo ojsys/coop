@@ -20,6 +20,9 @@ class ApprovalRequest(TenantScopedModel, TimeStampedModel):
         # "cooperative.bank_details" is 24 characters and would be refused.
         COOP_BANK_UPDATE = "coop.bank_update", "Change collection account"
         SAVINGS_WITHDRAW = "savings.withdraw", "Pay out member savings"
+        # An officer replacing a member's bank account: the account loans and
+        # withdrawals are paid to, so one officer must not redirect it alone.
+        MEMBER_BANK_UPDATE = "member.bank_update", "Change a member's bank account"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

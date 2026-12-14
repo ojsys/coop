@@ -206,6 +206,26 @@ def dataset(coop, member, dues_type, member_funds):
             previous_bank_account_no=coop.bank_account_no,
             requested_by=member.user,
         )
+        from accounts.models import MemberBankChange
+        from risk.models import RiskAlert, WitnessNotice
+
+        MemberBankChange.objects.create(
+            membership=member, bank_name="Access Bank", bank_code="044",
+            bank_account_no="0123456780",
+            previous_bank_account_no="0123456789",
+            requested_by=member.user,
+        )
+        alert = RiskAlert.objects.create(
+            subject_kind="payout", subject_id=1, amount=Decimal("300000.00"),
+            summary="Wallet withdrawal", severity="high", status="held",
+            findings=[{"rule": "unlinked_outflow", "severity": "high",
+                       "message": "No loan or withdrawal behind it."}],
+        )
+        WitnessNotice.objects.create(
+            subject_kind="loan", subject_id=loan.id, membership=member,
+            amount=Decimal("300000.00"), beneficiary_label="M001 (AO)",
+            window_ends_at=now, alert=alert,
+        )
 
     # Not tenant-scoped: one catalogue shared by every cooperative, normally
     # populated by `manage.py refresh_banks`.

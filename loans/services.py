@@ -159,6 +159,15 @@ def approve_loan(loan, *, actor=None, approve=True, auto_disburse=True):
 
     if loan.status != Loan.Status.PENDING:
         raise LoanError("Only a pending loan can be approved or rejected.")
+    if approve:
+        if needs_second_officer(loan):
+            from risk.rules import via_approvals
+
+            if not via_approvals.get():
+                raise LoanError(
+                    "Loans of this size need a second officer. Send it to "
+                    "Approvals, where another officer approves it.")
+        _refuse_if_held(loan)
     loan.status = Loan.Status.APPROVED if approve else Loan.Status.REJECTED
     loan.decided_by = actor
     loan.decided_at = timezone.now()
@@ -187,6 +196,12 @@ def approve_loan(loan, *, actor=None, approve=True, auto_disburse=True):
 
     try:
         loan.auto_disbursement = disburse_loan_electronically(loan, actor=actor)
+        if loan.auto_disbursement.is_held:
+            # Officers are told by the risk app; the approver hears it here.
+            loan.auto_disbursement_error = (
+                "Approved, but the payout is held for review by the platform "
+                "team after a fraud check. Nothing has been sent. Do not pay "
+                "it another way; it goes out if they release it.")
     except (LoanError, PayoutError, PaymentInitError) as exc:
         # Left APPROVED on purpose: the loan is still good, it just has to be
         # paid another way. Officers are told, because an approved loan nobody
@@ -311,6 +326,7 @@ def disburse_loan(loan, *, actor=None, from_account_code="1000"):
 
     if loan.status != Loan.Status.APPROVED:
         raise LoanError("Only an approved loan can be disbursed.")
+    _refuse_if_held(loan)
     _check_fee(loan)
 
     coop = loan.cooperative
@@ -332,7 +348,41 @@ def disburse_loan(loan, *, actor=None, from_account_code="1000"):
         memo=f"Loan {loan.id} disbursement", created_by=actor)
 
     _finalise_disbursement(loan, journal)
+
+    # Cash has already changed hands, so nothing can be held: the platform is
+    # told instead, if the rules find anything.
+    from risk.models import Subject
+    from risk.rules import Movement
+    from risk.services import screen
+
+    screen(Movement(
+        cooperative=coop, subject_kind=Subject.LOAN, subject_id=loan.id,
+        amount=paid_out, linked=True, can_hold=False,
+        summary=(f"Loan #{loan.id} paid in cash · {loan.membership.member_no} "
+                 f"· {paid_out:,.2f}"),
+        beneficiary=loan.membership, actor=actor, loan=loan))
     return journal
+
+
+def needs_second_officer(loan) -> bool:
+    """Large loans go through the Approvals queue, never one officer alone.
+
+    The same line the fraud checks report at (risk LARGE_AMOUNT), so a loan
+    big enough to tell the platform about is big enough for two officers.
+    """
+    from risk.rules import limit
+
+    return Decimal(str(loan.principal)) >= limit("LARGE_AMOUNT")
+
+
+def _refuse_if_held(loan):
+    """A held loan, or one whose witnesses may still object, does not move."""
+    from risk.models import Subject
+    from risk.services import blocking_reason
+
+    reason = blocking_reason(Subject.LOAN, loan.id)
+    if reason:
+        raise LoanError(reason)
 
 
 def _finalise_disbursement(loan, journal=None):
@@ -605,6 +655,7 @@ def disburse_loan_electronically(loan, *, actor=None):
             "the member to re-pick their bank from the list."
         )
 
+    _refuse_if_held(loan)
     _check_fee(loan)
 
     receivable = _account(loan.cooperative, "1200", "Loans Receivable",
@@ -626,6 +677,10 @@ def disburse_loan_electronically(loan, *, actor=None):
         reason=f"Loan {loan.id} disbursement",
         actor=actor,
     )
+    if payout.is_held:
+        # Not disbursed yet: the loan stays approved, the member is told
+        # nothing, and no schedule starts until the platform releases it.
+        return payout
     _finalise_disbursement(loan, payout.journal)
     return payout
 

@@ -103,7 +103,7 @@ def request_withdrawal(*, cooperative, membership, amount, channel="transfer",
 
 
 @transaction.atomic
-def pay_withdrawal(withdrawal, *, actor=None):
+def pay_withdrawal(withdrawal, *, actor=None, screened=False):
     """Post an approved withdrawal to the ledger. Idempotent.
 
     The balance is re-checked **here**, not only when the withdrawal was
@@ -127,6 +127,32 @@ def pay_withdrawal(withdrawal, *, actor=None):
             f"{membership.user.full_name} now holds only {_money(balance)}; "
             f"{_money(withdrawal.amount)} can no longer be paid. The balance "
             f"changed after this was requested.")
+
+    # Fraud checks. ``screened`` is the platform releasing one it held, which
+    # must not be held again by the same rules.
+    withdrawal.held_alert = None
+    if not screened:
+        from risk.models import Subject
+        from risk.rules import Movement
+        from risk.services import blocking_reason, screen
+
+        reason = blocking_reason(Subject.WITHDRAWAL, withdrawal.pk)
+        if reason:
+            raise WithdrawalError(reason)
+        alert = screen(Movement(
+            cooperative=coop, subject_kind=Subject.WITHDRAWAL,
+            subject_id=withdrawal.pk, amount=withdrawal.amount,
+            summary=f"Savings withdrawal #{withdrawal.pk} · "
+                    f"{withdrawal.describe()}",
+            linked=True, can_hold=True, beneficiary=membership,
+            destination_account_no=(
+                withdrawal.destination_account_no
+                if withdrawal.channel == withdrawal.Channel.TRANSFER else ""),
+            actor=actor))
+        if alert is not None and alert.is_held:
+            # Not posted: officers are told not to pay it until released.
+            withdrawal.held_alert = alert
+            return withdrawal
 
     member_funds = Account.all_objects.get(cooperative=coop, code="2000")
     paid_from = Account.all_objects.get(

@@ -235,6 +235,13 @@ class Membership(TenantScopedModel, TimeStampedModel):
     # wrong.
     bank_code = models.CharField(max_length=10, blank=True)
     bank_account_no = models.CharField(max_length=20, blank=True)
+    # When the account above last changed, and by whom. The fraud checks hold
+    # a payout to an account an officer changed in the last couple of days —
+    # redirecting a member's money is the simplest theft there is.
+    bank_changed_at = models.DateTimeField(null=True, blank=True)
+    bank_changed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+")
 
     # The verified badge. Only an officer gives it. Completing the profile
     # (see ``verification_status``) puts the member in the officers' review
@@ -452,3 +459,46 @@ class MemberDocument(TenantScopedModel, TimeStampedModel):
 from accounts.join_models import JoinRequest  # noqa: E402,F401
 from accounts.data_rights_models import AccountDeletionRequest  # noqa: E402,F401,I001
 from accounts.access_codes import AccessCode  # noqa: E402,F401,I001
+
+
+class MemberBankChange(TenantScopedModel, TimeStampedModel):
+    """An officer's proposed replacement of a member's bank account.
+
+    The member-level twin of tenants.BankDetailChange. An officer replacing a
+    member's account number is the one edit that lets a single officer send a
+    member's loan or savings to themselves, so it waits for a second officer.
+    Filling in a blank account, and a member changing their own, apply at once.
+    """
+
+    membership = models.ForeignKey(Membership, on_delete=models.CASCADE,
+                                   related_name="bank_changes")
+    bank_name = models.CharField(max_length=120, blank=True)
+    bank_code = models.CharField(max_length=10, blank=True)
+    bank_account_no = models.CharField(max_length=20, blank=True)
+    previous_bank_name = models.CharField(max_length=120, blank=True)
+    previous_bank_code = models.CharField(max_length=10, blank=True)
+    previous_bank_account_no = models.CharField(max_length=20, blank=True)
+    requested_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+")
+    applied_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.membership} → {self.bank_name} {self.bank_account_no}"
+
+    @property
+    def is_applied(self) -> bool:
+        return self.applied_at is not None
+
+    def describe(self) -> str:
+        def label(name, code, no):
+            bank = f"{name} ({code})" if name and code else (name or code or "")
+            return f"{bank} {no}".strip() or "none"
+
+        return (f"{self.membership.user.full_name} "
+                f"({self.membership.member_no}): "
+                f"{label(self.previous_bank_name, self.previous_bank_code, self.previous_bank_account_no)}"
+                f" → {label(self.bank_name, self.bank_code, self.bank_account_no)}")

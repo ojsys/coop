@@ -85,6 +85,11 @@ class Notification(TenantScopedModel, TimeStampedModel):
         WITHDRAWAL = "withdrawal", "Savings withdrawal"
         DIVIDEND = "dividend", "Dividend"
         VERIFICATION = "verification", "Profile verification"
+        # A change to something that protects the member's money, such as the
+        # bank account they are paid to.
+        SECURITY = "security", "Account security"
+        # Picked at random to look over a large loan or withdrawal.
+        WITNESS = "witness", "Payment check"
 
     membership = models.ForeignKey(
         "accounts.Membership", on_delete=models.CASCADE,

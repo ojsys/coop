@@ -27,7 +27,8 @@ from django.db.models.functions import Coalesce
 from django.utils.html import format_html
 
 from accounts.models import (
-    AccessCode, AccountDeletionRequest, JoinRequest, MemberDocument,
+    AccessCode, AccountDeletionRequest, JoinRequest, MemberBankChange,
+    MemberDocument,
     Membership, Role, User,
 )
 from core.admin import (TenantScopedModelAdmin, TenantScopedTabularInline,
@@ -516,3 +517,27 @@ class MemberDocumentAdmin(TenantScopedModelAdmin):
             return "—"
         return format_html('<a href="{}" target="_blank">Download</a>',
                            obj.file.url)
+
+
+@admin.register(MemberBankChange)
+class MemberBankChangeAdmin(TwoFactorRequiredMixin, TenantScopedModelAdmin):
+    """An officer's replacement of a member's bank account — visible, never
+    editable here: it is applied only by approving the matching request, and
+    an editable admin form would be a way round that."""
+
+    list_display = ("membership", "bank_name", "bank_account_no",
+                    "requested_by", "applied_at", "created_at")
+    list_filter = ("applied_at",)
+    search_fields = ("membership__member_no", "bank_account_no")
+    list_select_related = ("membership__user", "requested_by")
+    readonly_fields = ("cooperative", "membership", "bank_name", "bank_code",
+                       "bank_account_no", "previous_bank_name",
+                       "previous_bank_code", "previous_bank_account_no",
+                       "requested_by", "applied_at", "created_at",
+                       "updated_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

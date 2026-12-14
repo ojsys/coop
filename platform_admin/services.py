@@ -497,6 +497,33 @@ def attention_items() -> list:
     """Actionable alerts for the command center, derived from real state."""
     items = []
 
+    from risk.models import RiskAlert
+
+    held = RiskAlert.all_objects.filter(status=RiskAlert.Status.HELD)
+    if held.exists():
+        amt = held.aggregate(s=Sum("amount"))["s"] or ZERO
+        items.append({
+            "icon": "gpp_maybe",
+            "tone": "danger",
+            "title": f"{held.count()} payment(s) held for fraud review — "
+                     f"₦{amt:,.0f}",
+            "detail": ", ".join(sorted(set(
+                held.values_list("cooperative__name", flat=True)[:5]))),
+            "cta": "Review",
+            "link": "/platform/risk",
+        })
+    flagged = RiskAlert.all_objects.filter(status=RiskAlert.Status.OPEN)
+    if flagged.exists():
+        items.append({
+            "icon": "policy",
+            "tone": "gold",
+            "title": f"{flagged.count()} suspicious movement(s) to look at",
+            "detail": ", ".join(sorted(set(
+                flagged.values_list("cooperative__name", flat=True)[:5]))),
+            "cta": "Review",
+            "link": "/platform/risk",
+        })
+
     overdue = Invoice.objects.filter(status=Invoice.Status.OVERDUE)
     if overdue.exists():
         amt = overdue.aggregate(s=Sum("amount"))["s"] or ZERO
