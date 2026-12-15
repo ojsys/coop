@@ -122,6 +122,39 @@ class ReportsViewSet(TenantScopedViewMixin, viewsets.ViewSet):
             year=year or now.year, month=month or now.month)
         return Response(result)
 
+    @action(detail=False, methods=["get"], url_path="activity-report-pdf")
+    def activity_report_pdf(self, request):
+        """The society's activity over ``?start=&end=`` (YYYY-MM-DD) as a PDF.
+
+        Office-holders only: it names members, their loans and withdrawals,
+        which an ordinary member has no business reading about each other.
+        """
+        from rest_framework.exceptions import PermissionDenied
+
+        from core.permissions import is_office_holder
+        from reports.activity_report import (ReportPeriodError,
+                                             build_activity_report,
+                                             parse_period,
+                                             render_activity_report_pdf)
+
+        if not is_office_holder(request.user, request):
+            raise PermissionDenied("Only the society's officers can export "
+                                   "the activity report.")
+        try:
+            start, end = parse_period(request.query_params.get("start"),
+                                      request.query_params.get("end"))
+        except ReportPeriodError as exc:
+            raise ValidationError(str(exc)) from exc
+        coop = get_current_cooperative()
+        data = build_activity_report(coop, start, end,
+                                     generated_by=request.user)
+        pdf = render_activity_report_pdf(data, coop)
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f'attachment; filename="activity-report-{coop.slug}-'
+            f'{start:%Y%m%d}-{end:%Y%m%d}.pdf"')
+        return response
+
     @action(detail=False, methods=["get"], url_path="statement-pdf")
     def statement_pdf(self, request):
         membership_id = request.query_params.get("membership")
