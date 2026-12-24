@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CooperativeOS developer guide</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1ea,#0f1512);
+--card:light-dark(#fffdf9,#16201b);
+--sand:light-dark(#efe9dc,#1b2721);
+--ink:light-dark(#1b1a17,#ece8de);
+--soft:light-dark(#46423a,#c9c4b8);
+--muted:light-dark(#6f6b62,#9a958a);
+--line:light-dark(#e0dacd,#2a3832);
+--green:light-dark(#0b4f3a,#3fb487);
+--deep:#0b4f3a;
+--gold:light-dark(#b07a12,#e2b04e);
+--goldbg:light-dark(#f6ecd2,#3a2f16);
+--red:light-dark(#b8432c,#ef8a74);
+--redbg:light-dark(#f7e6e1,#3b201a);
+--codebg:light-dark(#f1ece1,#111a16);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--soft);font:16px/1.6 'Hanken Grotesk',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow-x:clip}
+h1,h2,h3,h4{color:var(--ink);line-height:1.12;font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(28px,3.4vw,40px);margin:0 0 .4em}
+h3{font-size:21px;margin:2em 0 .5em}
+h4{font-size:17px;margin:1.5em 0 .4em}
+p,li{max-width:72ch}
+a{color:var(--green);text-underline-offset:3px}
+code{font:500 .88em 'IBM Plex Mono',ui-monospace,monospace;background:var(--codebg);padding:.1em .35em;border-radius:5px;overflow-wrap:anywhere;color:var(--ink)}
+pre{position:relative;background:var(--codebg);border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow-x:auto;font:13.5px/1.6 'IBM Plex Mono',ui-monospace,monospace;color:var(--ink);margin:1em 0}
+pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;font:600 13px 'Hanken Grotesk',sans-serif;background:var(--card);color:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;min-height:32px}
+.copy:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:1em 0}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--ink);font-weight:700;background:var(--sand)}
+td code{white-space:nowrap}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:1em 0}
+.tw table{margin:0}
+.tw tr:last-child td{border-bottom:0}
+
+/* hero */
+.hero{background:var(--deep);color:#eef5f0;padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.hero-in{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{color:#fff;font-size:clamp(34px,4.6vw,52px);line-height:1.05;margin:0 0 16px}
+.hero p{color:#cfe3d9;font-size:17px;margin:0 0 14px}
+.hero .lead{font-size:19px;color:#fff}
+.hero svg{width:100%;height:auto;color:#eef5f0;display:block}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.pills span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 12px;font-size:14px;color:#eef5f0}
+@media(max-width:860px){.hero-in{grid-template-columns:minmax(0,1fr)}}
+
+/* layout */
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px);display:grid;grid-template-columns:240px minmax(0,1fr);gap:48px}
+nav.side{position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto;padding:24px 0 40px}
+nav.side input{width:100%;font:16px 'Hanken Grotesk',sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+nav.side ol{list-style:none;padding:0;margin:14px 0 0}
+nav.side li a{display:block;padding:6px 10px;border-radius:8px;color:var(--soft);text-decoration:none;font-size:15px}
+nav.side li a:hover{background:var(--sand);color:var(--ink)}
+nav.side li a.on{background:var(--goldbg);color:var(--ink);font-weight:700}
+.toprow{display:none}
+main{padding:24px 0 80px}
+section{padding:40px 0 16px;border-bottom:1px solid var(--line)}
+section:last-child{border-bottom:0}
+section.hide{display:none}
+.nohits{display:none;padding:40px 0;color:var(--muted)}
+@media(max-width:900px){
+ .wrap{grid-template-columns:minmax(0,1fr);gap:0}
+ nav.side{display:none}
+ .toprow{display:block;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+ .toprow input{width:100%;font:16px 'Hanken Grotesk',sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px;margin-bottom:8px}
+ .scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+ .scroll a{flex:none;padding:8px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--soft);text-decoration:none;font-size:14px;white-space:nowrap}
+}
+
+/* blocks */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:1em 0}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin:1em 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card h4{margin:0 0 6px}
+.card p{margin:.3em 0;font-size:15px}
+.card ul{margin:.4em 0;padding-left:1.1em;font-size:15px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+.rule b.n{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--deep);color:#fff;font-size:18px}
+.rule p{margin:0;font-size:15px}
+.rule strong{color:var(--ink)}
+.note{border-radius:12px;padding:14px 18px;margin:1em 0;background:var(--goldbg);color:var(--ink);font-size:15px}
+.warn{border-radius:12px;padding:14px 18px;margin:1em 0;background:var(--redbg);color:var(--ink);font-size:15px}
+.note p,.warn p{margin:.3em 0;max-width:none}
+.steps{list-style:none;padding:0;margin:1.2em 0;display:grid;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px 12px 58px;position:relative;max-width:none;font-size:15px}
+.steps li::before{content:counter(s);position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#1b1a17;font-weight:800;display:grid;place-items:center;font-size:14px}
+.steps li b{color:var(--ink)}
+figure{margin:1.4em 0}
+figure svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;overflow-x:auto}
+.fig svg{min-width:560px}
+.tag{display:inline-block;font:600 12.5px 'IBM Plex Mono',monospace;padding:2px 8px;border-radius:6px;background:var(--sand);color:var(--ink);margin:2px 4px 2px 0}
+.big{font-size:clamp(30px,4vw,44px);font-weight:800;color:var(--green);line-height:1}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.stat span{display:block;font-size:14px;color:var(--muted);margin-top:6px}
+.check li{list-style:none;position:relative;padding-left:30px;margin:.45em 0}
+.check{padding-left:0}
+.check li::before{content:'';position:absolute;left:2px;top:.3em;width:16px;height:16px;border:2px solid var(--green);border-radius:4px}
+footer{background:var(--deep);color:#cfe3d9;padding:28px max(5vw,16px);font-size:14px}
+footer p{max-width:1240px;margin:0 auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700;color:var(--ink)}.stack td:empty{display:none}td code{white-space:normal}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="hero">
+ <div class="hero-in">
+  <div>
+   <h1>CooperativeOS developer guide</h1>
+   <p class="lead">One Django API is the system of record for every cooperative's money. Three clients read and write it: a React web app with three surfaces, and a Flutter member app.</p>
+   <p>Read this before you touch the code. Start with <a href="#rules" style="color:#f6d48a">the ten rules</a>; they are what reviewers check first. Everything after that is reference you will come back to.</p>
+   <div class="pills"><span>Django 5.2 + DRF</span><span>React 19 + Vite + TypeScript</span><span>Flutter</span><span>MySQL / MariaDB in prod</span><span>Paystack</span></div>
+  </div>
+  <svg viewBox="0 0 640 400" role="img" aria-label="System architecture: the web app, the Flutter app and Paystack webhooks call one Django API, which owns the database and calls Paystack, Brevo and Termii.">
+   <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+   <g font-family="Hanken Grotesk, sans-serif" font-size="13" fill="currentColor">
+    <rect x="10" y="20" width="170" height="104" rx="12" fill="rgba(255,255,255,.08)" stroke="currentColor" stroke-opacity=".5"/>
+    <text x="24" y="44" font-weight="700" font-size="14">React web app</text>
+    <text x="24" y="66" opacity=".85">/console  officers</text>
+    <text x="24" y="84" opacity=".85">/app  members (PWA)</text>
+    <text x="24" y="102" opacity=".85">/platform  Startup Ripple</text>
+    <rect x="10" y="148" width="170" height="64" rx="12" fill="rgba(255,255,255,.08)" stroke="currentColor" stroke-opacity=".5"/>
+    <text x="24" y="174" font-weight="700" font-size="14">Flutter app</text>
+    <text x="24" y="194" opacity=".85">members, Android/iOS</text>
+    <rect x="10" y="236" width="170" height="56" rx="12" fill="rgba(255,255,255,.08)" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="4 4"/>
+    <text x="24" y="260" font-weight="700" font-size="14">Paystack webhooks</text>
+    <text x="24" y="278" opacity=".85">signed, idempotent</text>
+
+    <rect x="236" y="40" width="190" height="250" rx="16" fill="#d99e2b" fill-opacity=".18" stroke="#d99e2b" stroke-width="2"/>
+    <text x="252" y="68" font-weight="800" font-size="16">Django process</text>
+    <text x="252" y="96">/api/v1/  DRF, token auth</text>
+    <text x="252" y="118">/admin/  platform ops</text>
+    <text x="252" y="140">/media/  signed private files</text>
+    <text x="252" y="162">/*  SPA shell (WhiteNoise)</text>
+    <line x1="252" y1="180" x2="410" y2="180" stroke="currentColor" stroke-opacity=".4"/>
+    <text x="252" y="204" font-weight="700">services.py per app</text>
+    <text x="252" y="226" opacity=".85">ledger.post_journal()</text>
+    <text x="252" y="248" opacity=".85">tenant-scoped managers</text>
+    <text x="252" y="270" opacity=".85">audit.record_action()</text>
+
+    <line x1="180" y1="72" x2="232" y2="110" stroke="currentColor" marker-end="url(#ah)"/>
+    <line x1="180" y1="180" x2="232" y2="170" stroke="currentColor" marker-end="url(#ah)"/>
+    <line x1="180" y1="264" x2="232" y2="236" stroke="currentColor" marker-end="url(#ah)"/>
+
+    <rect x="236" y="320" width="190" height="60" rx="12" fill="rgba(255,255,255,.08)" stroke="currentColor" stroke-opacity=".5"/>
+    <text x="252" y="345" font-weight="700" font-size="14">Database</text>
+    <text x="252" y="365" opacity=".85">SQLite dev · MySQL prod</text>
+    <line x1="331" y1="290" x2="331" y2="316" stroke="currentColor" marker-end="url(#ah)"/>
+
+    <rect x="480" y="40" width="150" height="70" rx="12" fill="rgba(255,255,255,.08)" stroke="currentColor" stroke-opacity=".5"/>
+    <text x="494" y="66" font-weight="700" font-size="14">Paystack API</text>
+    <text x="494" y="86" opacity=".85">checkout, verify,</text>
+    <text x="494" y="102" opacity=".85">subaccounts, transfers</text>
+    <rect x="480" y="140" width="150" height="56" rx="12" fill="rgba(255,255,255,.08)" stroke="currentColor" stroke-opacity=".5"/>
+    <text x="494" y="164" font-weight="700" font-size="14">Brevo SMTP</text>
+    <text x="494" y="182" opacity=".85">branded email</text>
+    <rect x="480" y="226" width="150" height="56" rx="12" fill="rgba(255,255,255,.08)" stroke="currentColor" stroke-opacity=".5"/>
+    <text x="494" y="250" font-weight="700" font-size="14">Termii</text>
+    <text x="494" y="268" opacity=".85">SMS access codes</text>
+    <line x1="426" y1="90" x2="476" y2="78" stroke="currentColor" marker-end="url(#ah)"/>
+    <line x1="426" y1="168" x2="476" y2="168" stroke="currentColor" marker-end="url(#ah)"/>
+    <line x1="426" y1="240" x2="476" y2="252" stroke="currentColor" marker-end="url(#ah)"/>
+    <text x="440" y="132" font-size="11" opacity=".8">server-side</text>
+    <text x="440" y="146" font-size="11" opacity=".8">calls only</text>
+   </g>
+  </svg>
+ </div>
+</header>
+
+<div class="toprow">
+ <input id="q2" type="search" placeholder="Filter sections…" aria-label="Filter sections">
+ <div class="scroll" id="chips"></div>
+</div>
+
+<div class="wrap">
+<nav class="side" aria-label="Sections">
+ <input id="q" type="search" placeholder="Filter sections…" aria-label="Filter sections">
+ <ol id="toc"></ol>
+</nav>
+
+<main id="main">
+
+<!-- ============================================================ -->
+<section id="start" data-t="Start here">
+<h2>Start here</h2>
+<p>CooperativeOS is a multi-tenant SaaS from Startup Ripple. It gives African cooperative societies a digital operating layer: member register and KYC, contributions and savings, loans, dividends, meetings and voting, announcements, and audit-ready financial reports. Each society is a <em>tenant</em>. Members use a mobile-first app; the society's officers (its exco) run it from a web console; Startup Ripple runs the whole platform from a command centre.</p>
+<p>The core product principle is <strong>"ledger first, custodian only on request"</strong>. CooperativeOS is the system of record. Money members pay moves through Paystack into each society's <em>own</em> account; the platform records, reconciles and reports on it, but does not hold it. The one exception is the <em>disbursement wallet</em>, a float a society chooses to fund so it can pay loans out electronically.</p>
+
+<div class="grid3">
+ <div class="stat"><div class="big">3</div><span>codebases: <code>backend/</code> (Django), <code>frontend/</code> (React), <code>mobile/</code> (Flutter)</span></div>
+ <div class="stat"><div class="big">18</div><span>Django apps under <code>backend/</code></span></div>
+ <div class="stat"><div class="big">~1,300</div><span>pytest tests in 110 files under <code>backend/tests/</code></span></div>
+ <div class="stat"><div class="big">2</div><span>git repositories. <code>backend/</code> is its own repo; see <a href="#repo">Repository layout</a></span></div>
+</div>
+
+<h3>Suggested reading order for week one</h3>
+<ol class="steps">
+ <li><b>Day 1.</b> This page top to bottom, then <a href="#setup">get all three apps running locally</a> and click through the console, member app and platform with the demo logins.</li>
+ <li><b>Day 2.</b> Read <code>backend/core/</code> (all of it, it is short), then <code>ledger/models.py</code>, <code>ledger/services.py</code> and <code>contributions/services.py</code>. Those four places are the spine of the system.</li>
+ <li><b>Day 3.</b> Trace one member payment end to end: <code>member/pages/ContributePage.tsx</code> → <code>contributions/views.py</code> → <code>payments/services.py</code> (<code>initialize_payment</code>, <code>verify_payment</code>) → <code>confirm_contribution</code>.</li>
+ <li><b>Day 4.</b> Read the tests for what you just traced: <code>tests/test_ledger.py</code>, <code>test_tenancy.py</code>, <code>test_payments.py</code>, <code>test_paystack_init.py</code>. Run the suite.</li>
+ <li><b>Day 5.</b> Pick a starter task from <a href="#firstweek">First-week checklist</a> and open your first pull request.</li>
+</ol>
+
+<div class="note"><p><strong>The source is well commented, on purpose.</strong> Almost every module opens with a docstring explaining <em>why</em> it is built the way it is, often naming the bug that shaped it. When this guide and a docstring disagree, trust the code and tell the team so this page gets fixed.</p></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="rules" data-t="The ten rules">
+<h2>The ten rules</h2>
+<p>These are invariants. Breaking one either corrupts someone's money, leaks one cooperative's data to another, or removes a control the product sells. Reviewers check them first.</p>
+<div class="grid2">
+ <div class="rule"><b class="n">1</b><p><strong>Every ledger write goes through <code>ledger.services.post_journal()</code>.</strong> Never create <code>Journal</code> or <code>LedgerEntry</code> rows any other way. It is the only place that enforces balance, sign and tenant rules.</p></div>
+ <div class="rule"><b class="n">2</b><p><strong>The ledger is append-only.</strong> <code>save()</code> on an existing journal or line, and <code>delete()</code>, raise <code>ImmutableLedgerError</code>. Corrections are a <em>reversing</em> journal via <code>reverse_journal()</code>.</p></div>
+ <div class="rule"><b class="n">3</b><p><strong>Balances are derived, never stored.</strong> No model has a mutable balance column. Sum the ledger (<code>account_balance</code>, <code>member_balance</code>).</p></div>
+ <div class="rule"><b class="n">4</b><p><strong>Use <code>Model.objects</code>, not <code>all_objects</code>,</strong> in request code. <code>objects</code> is tenant-scoped and fails closed. <code>all_objects</code> is for platform tooling, webhooks and code that passes an explicit cooperative.</p></div>
+ <div class="rule"><b class="n">5</b><p><strong>Every tenant-owned model inherits <code>TenantScopedModel</code></strong> and every tenant viewset mixes in <code>TenantScopedViewMixin</code>. Outside a request, wrap work in <code>use_tenant(coop)</code>.</p></div>
+ <div class="rule"><b class="n">6</b><p><strong>Money leaving needs two officers.</strong> Withdrawals, dividends, large loans and bank-account changes go through <code>approvals</code>; the checker must differ from the maker. Don't add a shortcut.</p></div>
+ <div class="rule"><b class="n">7</b><p><strong>Business logic lives in <code>services.py</code>,</strong> not views or serializers. Views parse input, call one service, shape the response. Services are what the tests exercise.</p></div>
+ <div class="rule"><b class="n">8</b><p><strong>Notifications never undo a business event.</strong> Send receipts and emails in <code>transaction.on_commit</code>, and let senders log failures, not raise.</p></div>
+ <div class="rule"><b class="n">9</b><p><strong>Financial and admin actions write an audit entry</strong> via <code>audit.services.record_action()</code>. <code>AuditLog</code> is append-only too.</p></div>
+ <div class="rule"><b class="n">10</b><p><strong>No secrets in git, no live payment calls from your machine.</strong> <code>.env</code> is ignored and holds live keys in production. Locally, leave <code>PAYSTACK_SECRET_KEY</code> unset: a test checkout stands in.</p></div>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="product" data-t="Product and glossary">
+<h2>The product in five minutes</h2>
+<h3>Who uses it</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Persona</th><th>Surface</th><th>What they do</th></tr></thead>
+<tbody>
+<tr><td>Member</td><td><code>/app</code> (PWA) and the Flutter app</td><td>See savings and statements, pay contributions, apply for and repay loans, vote, read announcements, manage profile and KYC.</td></tr>
+<tr><td>Non-member</td><td>Same as a member</td><td>Someone the society serves who has not joined: may borrow and save, but holds no shares, cannot vote, hold office or get dividends (<code>Membership.kind = non_member</code>).</td></tr>
+<tr><td>Secretary, Treasurer, Chairperson (officers)</td><td><code>/console</code></td><td>Run the society: members, contributions, loans, approvals, payouts, governance, reports, settings, KYC submission.</td></tr>
+<tr><td>Platform admin (Startup Ripple)</td><td><code>/platform</code> and <code>/admin/</code></td><td>Provision and verify societies, billing, risk review, support, impersonation, platform email, analytics, site content.</td></tr>
+<tr><td>Referrer</td><td><code>/refer</code></td><td>Earns commission on societies they bring in.</td></tr>
+<tr><td>Visitor</td><td><code>/</code>, <code>/signup</code>, <code>/cooperatives</code>, <code>/c/:slug</code></td><td>Marketing site, society signup, find a cooperative, ask to join.</td></tr>
+</tbody></table></div>
+
+<h3>Glossary</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Term</th><th>Meaning in the code</th></tr></thead>
+<tbody>
+<tr><td>Cooperative / society / tenant</td><td><code>tenants.Cooperative</code>. The tenant root; everything else is scoped to it. Not itself tenant-scoped.</td></tr>
+<tr><td>Membership</td><td>A person's relationship with one cooperative (<code>accounts.Membership</code>): role, member number, status, share capital, KYC fields, bank details.</td></tr>
+<tr><td>Officer / office-holder</td><td>A membership whose role has any permission beyond a member's (<code>Role.is_officer</code>). May open the console.</td></tr>
+<tr><td>Privileged officer</td><td>A role holding one of <code>ledger.post</code>, <code>ledger.reconcile</code>, <code>members.manage</code>, <code>governance.manage</code> (<code>Role.is_privileged</code>). May write.</td></tr>
+<tr><td>Platform admin</td><td><code>User.is_platform_admin</code>. Belongs to no cooperative; may target any with the tenant header.</td></tr>
+<tr><td>Journal / ledger entry</td><td>A balanced posting and its debit-or-credit lines. Immutable.</td></tr>
+<tr><td>Settlement account</td><td>Ledger 1010, Bank / PSP Settlement: where online and transfer collections land.</td></tr>
+<tr><td>Disbursement wallet</td><td>Ledger 1020: money the society deposited with the platform to lend electronically. The only money the platform holds.</td></tr>
+<tr><td>Payout</td><td>One outbound transfer (loan disbursement, wallet withdrawal, savings withdrawal), <code>payments.Payout</code>.</td></tr>
+<tr><td>Approval request</td><td>Maker-checker record (<code>approvals.ApprovalRequest</code>). Executes the action when a different officer approves.</td></tr>
+<tr><td>Verification (society KYC)</td><td><code>tenants.CooperativeVerification</code>. A society is live from signup, but nothing that moves money through the platform works until a platform reviewer verifies it.</td></tr>
+<tr><td>Member verification</td><td>The verified badge on a membership. Only an officer gives it; a complete profile just puts the member in the review queue.</td></tr>
+<tr><td>Plan feature</td><td>A key in <code>Plan.features</code> (<code>core.entitlements</code>): electronic payouts, dividends, savings plans, custom branding, custom domain. The record-keeping core is never gated.</td></tr>
+<tr><td>Lapsed</td><td>Subscription unpaid past its grace. Officer writes are refused with HTTP 403 <code>subscription_lapsed</code>; reads and renewing stay open.</td></tr>
+<tr><td>Kobo</td><td>1/100 of a naira. Paystack amounts are in kobo; the ledger stores naira as <code>Decimal</code> with 2 places.</td></tr>
+</tbody></table></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="repo" data-t="Repository layout">
+<h2>Repository layout</h2>
+<div class="warn"><p><strong>There are two git repositories, nested.</strong> The outer folder (<code>coop/</code>, remote <code>github.com/ojsys/coop_frontend</code>) tracks <code>frontend/</code>, <code>mobile/</code> and the top-level docs. <code>backend/</code> is a <em>separate</em> repository (remote <code>github.com/ojsys/coop</code>) and is listed in the outer <code>.gitignore</code>. Commit backend changes from inside <code>backend/</code>. Staging it from the outer repo would record a submodule pointer and no files.</p></div>
+<pre><code>coop/                                  ← outer repo (frontend + mobile + docs)
+├── README.md                          backend overview, API tour, Paystack notes
+├── CooperativeOS_PRD_and_Implementation_Plan.md   the product spec
+├── DEPLOY_CPANEL.md                   production deployment runbook
+├── CooperativeOS.html                 original design prototype (all 3 surfaces)
+├── backend/                           ← its own git repo
+│   ├── manage.py · passenger_wsgi.py · pytest.ini
+│   ├── requirements.txt · requirements-dev.txt · .env.example
+│   ├── config/                        settings/{base,dev,prod}.py, urls.py, api.py
+│   ├── core/                          tenancy, permissions, entitlements, media, admin site
+│   ├── tenants/ accounts/ ledger/ contributions/ payments/ loans/ savings/
+│   ├── dividends/ governance/ communications/ approvals/ audit/ risk/
+│   ├── reports/ platform_admin/ referrals/
+│   ├── templates/                     emails/, admin/ overrides
+│   ├── tests/                         the whole pytest suite + conftest.py
+│   └── frontend_dist/                 committed copy of the SPA build, for deploys
+├── frontend/                          React + Vite + TypeScript
+│   ├── src/{api,auth,ui,lib,console,member,platform,marketing,billing,refer}
+│   ├── scripts/                       Playwright checks (offline, pay flow, screenshots)
+│   └── vite.config.ts                 dev proxy, PWA + service-worker config
+└── mobile/                            Flutter member app
+    ├── lib/{main,api,theme,format,widgets}.dart + screens/
+    ├── test/                          widget tests
+    └── android/ ios/                  platform projects</code></pre>
+<p>Never commit: <code>.venv/</code>, <code>db.sqlite3</code>, <code>.env</code>, <code>backend/media/</code>, <code>backend/staticfiles/</code>, <code>backend/logs/</code>, <code>node_modules/</code>, <code>frontend/dist/</code>, <code>mobile/build/</code>, <code>mobile/dist/</code>, and anything Android-signing (<code>*.jks</code>, <code>*.keystore</code>, <code>key.properties</code>). The <code>.gitignore</code> files already cover these; a leaked Play upload key cannot be rotated.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="setup" data-t="Local setup">
+<h2>Local setup</h2>
+<h3>Backend (port 8000)</h3>
+<p>Python 3.11 to 3.13. Dev settings use SQLite, print email and SMS to the console, and need no <code>.env</code>.</p>
+<pre><code>cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt   # includes pytest
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py seed_demo            # demo tenant, logins, data (also runs seed_platform)
+.venv/bin/python manage.py refresh_banks        # Paystack bank list; needed for bank pickers
+.venv/bin/python manage.py runserver</code></pre>
+<p><code>manage.py</code> and pytest default to <code>config.settings.dev</code>. <code>wsgi.py</code>, <code>asgi.py</code> and <code>passenger_wsgi.py</code> default to <code>config.settings.prod</code>, which refuses to start without its environment variables.</p>
+
+<h3>Frontend (port 5173)</h3>
+<pre><code>cd frontend
+npm install
+npm run dev        # Vite proxies /api and /media to :8000, so requests are same-origin</code></pre>
+<p>Other scripts: <code>npm run build</code> (typecheck with <code>tsc -b</code> then build to <code>dist/</code>), <code>npm run preview</code> (serves the build with the service worker on :4173), <code>npm run lint</code> (oxlint).</p>
+
+<h3>Mobile</h3>
+<pre><code>cd mobile
+flutter pub get
+flutter run                                                    # iOS simulator
+flutter run --dart-define=API_BASE=http://10.0.2.2:8000/api/v1 # Android emulator
+flutter analyze &amp;&amp; flutter test</code></pre>
+<div class="warn"><p>The API base defaults to the <strong>production</strong> URL (<code>https://mycooperativeos.com/api/v1</code>) so release builds work without flags. Always pass <code>--dart-define=API_BASE=…</code> when developing, or you will be talking to live data.</p></div>
+
+<h3>Demo logins (local only)</h3>
+<p>Created by <code>seed_demo</code> on your machine. The seeders refuse to run in production unless forced, so these accounts must never exist on the live site.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Who</th><th>Sign in with</th><th>Password</th><th>Lands on</th></tr></thead>
+<tbody>
+<tr><td>Platform admin</td><td><code>admin@startupripple.co</code></td><td><code>adminpass</code></td><td><code>/platform</code></td></tr>
+<tr><td>Secretary of Ìmọ̀lè MCS</td><td><code>secretary@imole.coop</code></td><td><code>coop1234</code></td><td><code>/console</code></td></tr>
+<tr><td>Member</td><td><code>adebayo@example.com</code></td><td><code>member123</code></td><td><code>/app</code></td></tr>
+</tbody></table></div>
+
+<h3>Payments without a key</h3>
+<p>With no <code>PAYSTACK_SECRET_KEY</code> (the default is the placeholder <code>sk_test_dev</code>), the provider is <em>simulated</em>: a local test checkout (<code>/app/pay/mock</code> on web, <code>mock_checkout.dart</code> on mobile) stands in for Paystack, and the member still has to complete it before anything posts. The whole flow (checkout → pay → verify → balance) works end to end with no credentials. Only use Paystack <em>test</em> keys (<code>sk_test_…</code>) if you need the real hosted checkout, and only in your own git-ignored <code>backend/.env</code>.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="arch" data-t="Architecture and request lifecycle">
+<h2>Architecture and the life of a request</h2>
+<p>Production is a <strong>single origin</strong>: one Django process (under Passenger on cPanel) answers everything. <code>/api/v1/</code> is the DRF API, <code>/admin/</code> the Django admin for platform operators, <code>/media/</code> uploaded files, and every other path returns the React SPA shell so client-side routes survive a hard refresh. The web client's axios <code>baseURL</code> is the relative <code>/api/v1</code>, so the app and API must share an origin.</p>
+<p>There is <strong>no Celery, Redis or worker process</strong>. Everything runs in-request; scheduled work is a cron entry calling a management command, and long sends (bulk email) run in time-boxed slices the page calls repeatedly.</p>
+
+<h3>One authenticated API call, step by step</h3>
+<ol class="steps">
+ <li><b>Client.</b> The axios interceptor (<code>frontend/src/api/client.ts</code>) or <code>Api._headers</code> (<code>mobile/lib/api.dart</code>) adds <code>Authorization: Token &lt;token&gt;</code> and <code>X-Cooperative-Id: &lt;id&gt;</code>.</li>
+ <li><b><code>CurrentTenantMiddleware</code></b> tries to resolve the tenant. For token auth the user is still anonymous here, so it binds nothing; its real job is the <code>finally</code> that clears the thread-local after every request.</li>
+ <li><b>DRF authentication</b> resolves the token to a <code>User</code>.</li>
+ <li><b>Permission classes</b> run. They call <code>resolve_cooperative()</code> themselves, because the tenant is not bound yet. See <code>core/permissions.py</code>.</li>
+ <li><b><code>TenantScopedViewMixin.initial()</code></b> binds the cooperative to the thread-local. From now on <code>Model.objects</code> filters to it. <code>RequiresFeatureMixin</code> checks plan features here too.</li>
+ <li><b>View</b> validates input with a serializer and calls one <b>service</b> function, passing the cooperative explicitly.</li>
+ <li><b>Service</b> does the work in <code>@transaction.atomic</code>: posts journals, writes audit entries, queues notifications with <code>on_commit</code>.</li>
+ <li><b>Errors</b> pass through <code>core.exception_handler.logging_exception_handler</code>, which logs every 4xx/5xx to <code>logs/app.log</code> and returns DRF's normal response unchanged.</li>
+</ol>
+
+<h3>Tenant resolution rules (<code>core/tenancy.py</code>)</h3>
+<ul>
+ <li>Not authenticated → no tenant.</li>
+ <li>Platform admin → the cooperative named in the header, or none.</li>
+ <li>Anyone else with a header → that cooperative <em>only if</em> they hold a membership there; otherwise none (fail closed).</li>
+ <li>No header and exactly one membership → that cooperative is implied.</li>
+ <li>No header and several memberships → none. The client must send the header.</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="tenancy" data-t="Multi-tenancy">
+<h2>Multi-tenancy</h2>
+<p>Shared schema, row-level scoping. Every tenant-owned table has a <code>cooperative</code> foreign key, and the default manager filters on it automatically.</p>
+<pre><code># core/models.py (abridged)
+class TenantManager(models.Manager):
+    def get_queryset(self):
+        qs = TenantQuerySet(self.model, using=self._db)
+        cooperative = get_current_cooperative()
+        if cooperative is None:
+            return qs.none()          # fail closed: no tenant, no rows
+        return qs.filter(cooperative=cooperative)
+
+class TenantScopedModel(models.Model):
+    cooperative = models.ForeignKey("tenants.Cooperative", on_delete=models.CASCADE, ...)
+    objects = TenantManager()        # scoped — use this
+    all_objects = models.Manager()   # unscoped escape hatch
+    class Meta:
+        abstract = True</code></pre>
+<h3>What that means day to day</h3>
+<div class="grid2">
+ <div class="card"><h4>In a viewset</h4><p>Mix in <code>TenantScopedViewMixin</code> first, then query with <code>Model.objects</code>. Read the bound tenant with <code>core.context.get_current_cooperative()</code>.</p></div>
+ <div class="card"><h4>In a command, test or script</h4><p>Nothing is bound. Wrap work in <code>with use_tenant(coop):</code> or use <code>all_objects</code> with an explicit <code>cooperative=</code> filter.</p></div>
+ <div class="card"><h4>In a webhook</h4><p>Webhooks are unauthenticated, so no tenant is bound. Payment code finds the cooperative from the subaccount or reference and passes it explicitly, using <code>all_objects</code>.</p></div>
+ <div class="card"><h4>In a service</h4><p>Take <code>cooperative</code> as an argument and check that every related object belongs to it (see the guards at the top of <code>record_contribution</code> and <code>post_journal</code>).</p></div>
+</div>
+<div class="warn"><p><strong>Common bug:</strong> a query that works in the browser returns nothing in a management command, because <code>objects</code> is empty with no tenant bound. That is the design working. Bind the tenant; don't switch to <code>all_objects</code> without an explicit cooperative filter.</p></div>
+<p>A few models are deliberately <em>not</em> fully scoped: <code>PaymentEvent</code> and <code>AuditLog</code> have a nullable cooperative (an unroutable webhook or a platform action still gets recorded) but keep a <code>TenantManager</code> for reads. Platform tables (<code>Plan</code>, <code>Subscription</code>, <code>Invoice</code>, <code>Referrer</code>…) are global and only reachable through platform-admin views.</p>
+<p>Isolation is tested at both the model and HTTP layer in <code>tests/test_tenancy.py</code> and <code>tests/test_api.py</code>. Any new tenant model should get an isolation test.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="rbac" data-t="Identity, roles and permissions">
+<h2>Identity, roles and permissions</h2>
+<h3>Identity</h3>
+<p><code>accounts.User</code> is one global person. Either an email or a phone number signs in, and at least one is required, because many members have a phone and no email. Phones are stored in E.164 (<code>+2348034412290</code>) via <code>accounts/identity.py</code>, so <code>0803…</code>, <code>+234 803…</code> and <code>234803…</code> all match. The auth backend is <code>EmailOrPhoneBackend</code>. Members with no email set or reset passwords with an eight-digit <strong>access code</strong> (<code>accounts/access_codes.py</code>): issued by an officer (valid 72 hours) or texted on request (30 minutes), stored hashed, single use, burnt after five wrong tries.</p>
+
+<h3>Roles</h3>
+<p>Roles are per cooperative (<code>accounts.Role</code>) and hold a JSON list of permission strings. Every new cooperative gets these four; societies can add their own (an "Auditor" with only <code>reports.view</code>, say).</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Role</th><th>Permissions</th><th>Officer?</th><th>Privileged?</th></tr></thead>
+<tbody>
+<tr><td>Chairperson</td><td><span class="tag">governance.approve</span><span class="tag">members.manage</span><span class="tag">governance.manage</span><span class="tag">comms.broadcast</span><span class="tag">governance.vote</span><span class="tag">reports.view</span></td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Secretary</td><td><span class="tag">members.manage</span><span class="tag">governance.manage</span><span class="tag">comms.broadcast</span><span class="tag">reports.view</span></td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Treasurer</td><td><span class="tag">ledger.post</span><span class="tag">ledger.reconcile</span><span class="tag">reports.view</span></td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Member</td><td><span class="tag">self.view</span><span class="tag">governance.vote</span></td><td>No</td><td>No</td></tr>
+</tbody></table></div>
+<p><code>is_officer</code> = any permission beyond a member's; may open the console and read officer data. <code>is_privileged</code> = holds a money or admin permission; may write. The frontend never guesses these from the role slug: <code>/me/</code> returns <code>is_officer</code> and <code>is_privileged</code> per membership.</p>
+
+<h3>Permission classes (<code>core/permissions.py</code>)</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Class</th><th>Reads</th><th>Writes</th><th>Use for</th></tr></thead>
+<tbody>
+<tr><td><code>IsPrivilegedOfficer</code></td><td>Privileged officers</td><td>Privileged officers, not lapsed</td><td>Officer-only queues: join requests, approvals</td></tr>
+<tr><td><code>IsPrivilegedOfficerOrOfficeHolderReadOnly</code></td><td>Any office-holder</td><td>Privileged officers, not lapsed</td><td>Society-wide data with other members' personal or bank details</td></tr>
+<tr><td><code>IsPrivilegedOfficerOrReadOnly</code></td><td>Any authenticated member</td><td>Privileged officers, not lapsed</td><td>Records members may legitimately see but not create</td></tr>
+<tr><td><code>IsPlatformAdmin</code> (in <code>platform_admin/views.py</code>, <code>tenants/views.py</code>)</td><td>Platform admins</td><td>Platform admins</td><td>Every platform surface</td></tr>
+</tbody></table></div>
+<p>Platform admins pass every officer check. Choose the class deliberately: the read-only variant on an officers-only endpoint opens it to every member.</p>
+
+<h3>The other gates</h3>
+<div class="grid2">
+ <div class="card"><h4>Subscription lapse</h4><p><code>refuse_if_lapsed()</code> inside <code>can_write()</code>. Officer writes return 403 <code>subscription_lapsed</code>. Reads stay open, and <code>POST /subscription/renew/</code> is exempt. The console shows a lock page except on dashboard, settings and guide.</p></div>
+ <div class="card"><h4>Plan features</h4><p><code>core/entitlements.py</code>. Viewsets set <code>required_feature</code> and use <code>RequiresFeatureMixin</code>; only <em>new use</em> is refused (403 <code>plan_feature</code>). No subscription, or a grace period, means every feature.</p></div>
+ <div class="card"><h4>Society KYC</h4><p><code>tenants/verification.py</code>, <code>require_verified()</code>. Settlement account, online collection, funding the wallet and paying out wait until a platform reviewer approves the society (403 <code>VerificationRequired</code>).</p></div>
+ <div class="card"><h4>Django admin</h4><p>Only platform admins get in (<code>core/admin_site.py</code>), because the admin reads across every tenant. Financial models are read-only there until the user has <code>two_factor_enabled</code>.</p></div>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="ledger" data-t="The ledger">
+<h2>The double-entry ledger</h2>
+<p>The financial heart of the system, in <code>backend/ledger/</code>. Every money event becomes one <code>Journal</code> with two or more <code>LedgerEntry</code> lines. Debits equal credits. Lines may carry a <code>membership</code> so per-member balances can be derived.</p>
+
+<h3>Chart of accounts seeded for every cooperative</h3>
+<div class="tw"><table>
+<thead><tr><th>Code</th><th>Name</th><th>Kind</th><th>What lands here</th></tr></thead>
+<tbody>
+<tr><td><code>1000</code></td><td>Cash</td><td>Asset</td><td>Cash an officer collected</td></tr>
+<tr><td><code>1010</code></td><td>Bank / PSP Settlement</td><td>Asset</td><td>Transfers and online payments that settle to the society's own bank</td></tr>
+<tr><td><code>1020</code></td><td>Disbursement Wallet</td><td>Asset</td><td>The float at the platform's Paystack balance that pays loans out</td></tr>
+<tr><td><code>2000</code></td><td>Member Funds</td><td>Liability</td><td>What the society owes each member (their savings)</td></tr>
+<tr><td><code>3000</code></td><td>Share Capital</td><td>Equity</td><td>Members' shares</td></tr>
+<tr><td><code>4000</code></td><td>Dues &amp; Levies Income</td><td>Income</td><td>Non-refundable dues, fees, interest</td></tr>
+<tr><td><code>5000</code></td><td>Payment Charges</td><td>Expense</td><td>Paystack fees the society bears</td></tr>
+</tbody></table></div>
+<p>Other accounts are created on demand by the services that need them (<code>1200</code> Loans Receivable, <code>4100</code> Loan Interest Income, <code>3100</code> Retained Surplus for dividends, and so on). Seeding lives in <code>Cooperative.seed_chart_of_accounts()</code> and is idempotent.</p>
+
+<h3>Posting</h3>
+<pre><code>from ledger.services import Line, post_journal
+
+post_journal(
+    cooperative=coop,
+    reference="CTB-261224-1A2B3C4D",      # unique per cooperative
+    memo="Monthly Dues — IMC-0847",
+    created_by=request.user,
+    lines=[
+        Line(account=cash, debit=Decimal("5000.00"), description="cash settlement"),
+        Line(account=member_funds, credit=Decimal("5000.00"),
+             membership=member, description="Monthly Dues"),
+    ],
+)</code></pre>
+<p><code>post_journal</code> refuses: fewer than two lines; negative amounts; a line that is both or neither debit and credit; an account from another cooperative; unequal totals (<code>UnbalancedJournalError</code>). The database repeats two of those rules as CHECK constraints (<code>ledger_amounts_non_negative</code>, <code>ledger_debit_xor_credit</code>), which is why production needs <strong>MySQL ≥ 8.0.16 or MariaDB ≥ 10.5</strong>; older MySQL silently drops CHECK constraints.</p>
+
+<h3>Correcting</h3>
+<p><code>reverse_journal(journal)</code> posts the mirror image (debits and credits swapped) with reference <code>REV-&lt;original&gt;</code> and <code>reversal_of</code> set. A journal can be reversed once; a reversal cannot itself be reversed. The original stays visible forever.</p>
+
+<h3>Balances</h3>
+<ul>
+ <li><code>account_balance(account)</code>: natural-sign sum (debit-normal for assets and expenses, credit-normal for the rest).</li>
+ <li><code>member_balance(membership)</code>: credits less debits on liability lines for that member.</li>
+ <li><code>member_statement(membership)</code>: the lines with a running balance, for the statement screen and PDF.</li>
+ <li><code>Membership.with_list_figures(qs)</code>: annotates balances in one query for member lists. Use it instead of calling <code>member_balance</code> per row.</li>
+</ul>
+
+<h3>How each money event posts</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Event</th><th>Debit</th><th>Credit</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Cash contribution</td><td>1000 Cash</td><td>Type's GL account (usually 2000), member line</td><td><code>contributions.services.record_contribution</code></td></tr>
+<tr><td>Online contribution</td><td>1010 (what arrived) + 5000 (net fee, if any)</td><td>Type's GL account, member line (face value)</td><td><code>confirm_contribution</code> with a Paystack receipt</td></tr>
+<tr><td>Wallet top-up</td><td>1020 (net) + 5000 (fee)</td><td>Source asset (gross)</td><td><code>payments.services.confirm_wallet_topup</code></td></tr>
+<tr><td>Electronic loan disbursement</td><td>1200 Loans Receivable</td><td>1020 Wallet</td><td><code>send_payout</code>, posted at <em>initiation</em></td></tr>
+<tr><td>Cash loan disbursement</td><td>1200 Loans Receivable</td><td>1000 Cash</td><td><code>disburse_loan</code>, reference <code>LOAN-&lt;id&gt;-DISB</code></td></tr>
+<tr><td>Loan repayment</td><td>Where the money arrived (<code>receipt_lines</code>: 1000, 1010 or 1020)</td><td>1200 Receivable + 4100 Loan Interest Income</td><td><code>loans.services.record_repayment</code></td></tr>
+<tr><td>Savings withdrawal</td><td>2000 Member Funds, member line</td><td>The account paid from</td><td><code>savings.services.pay_withdrawal</code> (after approval)</td></tr>
+<tr><td>Dividend</td><td>3100 Retained Surplus</td><td>2000 per member</td><td><code>dividends.services.post_dividend</code> (after approval)</td></tr>
+<tr><td>Internal transfer</td><td>Destination asset</td><td>Source asset</td><td><code>ledger.services.record_internal_transfer</code> (assets only)</td></tr>
+<tr><td>Failed payout</td><td colspan="2">Reverse the payout journal; the wallet gets the money back</td><td><code>handle_transfer_event</code>, <code>block_held_payout</code></td></tr>
+</tbody></table></div>
+<p>Financial statements (<code>reports/financials.py</code>: trial balance, income statement, balance sheet) are computed from these balances on demand and can never drift from the ledger.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="money" data-t="Money flows: contributions and Paystack">
+<h2>Money flows: contributions and Paystack</h2>
+<h3>Two kinds of contribution</h3>
+<div class="grid2">
+ <div class="card"><h4>Recorded by an officer</h4><p>Cash or a bank transfer the society received. <code>POST /contributions/record/</code> → <code>record_contribution()</code> posts the journal immediately, writes an internal <code>PaymentEvent</code> so reconciliation sees it, and emails a receipt on commit.</p></div>
+ <div class="card"><h4>Paid online by the member</h4><p>A <code>PENDING</code> contribution with a <code>psp_reference</code>. Nothing posts until Paystack confirms the money arrived; then <code>confirm_contribution()</code> posts and flips it to <code>CONFIRMED</code>. Confirming twice is a no-op.</p></div>
+</div>
+
+<h3>The online payment, end to end</h3>
+<ol class="steps">
+ <li><b>Initiate.</b> Member taps Pay → <code>POST /contributions/initiate/</code>. <code>initiate_contribution()</code> creates the PENDING row (idempotent on <code>psp_reference</code>, which is why offline replays are safe), then <code>initialize_payment()</code> calls Paystack <code>/transaction/initialize</code> with the amount in kobo, the reference, a callback URL and (when <code>PAYSTACK_USE_SUBACCOUNT=true</code>) the society's subaccount. Returns <code>authorization_url</code>.</li>
+ <li><b>Checkout.</b> Web opens Paystack's Inline modal (<code>frontend/src/lib/paystack.ts</code>, Paystack's own iframe). Mobile opens the URL in a WebView (<code>payment_webview.dart</code>) and intercepts the sentinel return URL. Card details never touch our code.</li>
+ <li><b>Verify.</b> On return the client calls <code>POST /contributions/verify/</code>. <code>verify_payment()</code> calls Paystack <code>/transaction/verify</code>; on a genuine success it confirms the contribution and posts the journal right away, so the balance updates everywhere.</li>
+ <li><b>Webhook backup.</b> The signed <code>charge.success</code> webhook to <code>/webhooks/paystack/</code> confirms anything the browser missed (closed tab). Already-confirmed is a no-op.</li>
+ <li><b>Safety net.</b> <code>manage.py recheck_pending_payments</code> asks Paystack about everything still pending and settles it.</li>
+</ol>
+
+<h3>Webhook ingestion and reconciliation (<code>payments/services.py</code>)</h3>
+<p><code>ingest_webhook()</code>: verify the signature (Paystack HMAC-SHA512, Flutterwave <code>verif-hash</code>, in <code>providers.py</code>) → dedupe on <code>(provider, event_id)</code> → route to a cooperative by subaccount code or reference prefix → persist a <code>PaymentEvent</code> → <code>reconcile_event()</code>. Each event ends in one status:</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>matched</code></td><td>Settled a pending contribution; the ledger was posted.</td></tr>
+<tr><td><code>duplicate</code></td><td>The contribution was already confirmed.</td></tr>
+<tr><td><code>partial</code></td><td>Reference matched but the amount differs.</td></tr>
+<tr><td><code>unmatched</code></td><td>No expected contribution for this reference.</td></tr>
+<tr><td><code>ignored</code></td><td>Not a success event.</td></tr>
+</tbody></table></div>
+<p>The last three are exceptions shown on the console's Reconciliation page, with <code>rematch</code> to retry. Reference prefixes tell webhook handlers what a charge was for: <code>CTB-</code> contribution journals, invoices for subscriptions, <code>FEAT-</code> featured placements, <code>PO-</code> payouts, <code>XFER-</code> internal transfers.</p>
+
+<h3>Fees</h3>
+<p><code>payments/fees.py</code> models Paystack's local pricing (1.5% + ₦100, the ₦100 waived under ₦2,500, capped at ₦2,000; all overridable by env). On online payments the member pays the fee on top: the charge is <em>grossed up</em> so that after Paystack's cut the society receives exactly the amount owed. <code>GET /fee-quote/?amount=</code> shows the member the total before they pay.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="loans" data-t="Loans, wallet and payouts">
+<h2>Loans, the wallet and payouts</h2>
+<figure class="fig">
+<svg viewBox="0 0 760 230" role="img" aria-label="Loan states: pending moves to approved or rejected; approved moves to disbursed; a failed payment returns disbursed to approved; disbursed moves to repaid; a reopened loan returns repaid to disbursed.">
+ <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+ <g font-family="Hanken Grotesk, sans-serif" font-size="13" fill="currentColor">
+  <rect x="20" y="70" width="120" height="50" rx="10" fill="none" stroke="currentColor"/><text x="80" y="100" text-anchor="middle" font-weight="700">pending</text>
+  <rect x="220" y="70" width="120" height="50" rx="10" fill="none" stroke="currentColor"/><text x="280" y="100" text-anchor="middle" font-weight="700">approved</text>
+  <rect x="420" y="70" width="120" height="50" rx="10" fill="#d99e2b" fill-opacity=".2" stroke="#d99e2b" stroke-width="2"/><text x="480" y="100" text-anchor="middle" font-weight="700">disbursed</text>
+  <rect x="620" y="70" width="120" height="50" rx="10" fill="none" stroke="currentColor"/><text x="680" y="100" text-anchor="middle" font-weight="700">repaid</text>
+  <rect x="220" y="170" width="120" height="44" rx="10" fill="none" stroke="currentColor" stroke-dasharray="4 4"/><text x="280" y="197" text-anchor="middle" font-weight="700">rejected</text>
+  <line x1="140" y1="88" x2="216" y2="88" stroke="currentColor" marker-end="url(#a2)"/><text x="178" y="80" text-anchor="middle" font-size="11">approve</text>
+  <line x1="340" y1="88" x2="416" y2="88" stroke="currentColor" marker-end="url(#a2)"/><text x="378" y="80" text-anchor="middle" font-size="11">pay out</text>
+  <line x1="540" y1="88" x2="616" y2="88" stroke="currentColor" marker-end="url(#a2)"/><text x="578" y="80" text-anchor="middle" font-size="11">last instalment</text>
+  <path d="M80 120 Q80 192 216 192" fill="none" stroke="currentColor" marker-end="url(#a2)"/><text x="104" y="178" font-size="11">reject</text>
+  <path d="M480 70 Q480 30 280 30 Q280 50 280 66" fill="none" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#a2)"/><text x="380" y="24" text-anchor="middle" font-size="11">payment failed → revert_disbursement</text>
+  <path d="M680 120 Q680 160 484 160 L484 124" fill="none" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#a2)"/><text x="590" y="176" text-anchor="middle" font-size="11">reopen_repaid_loan (money still owed)</text>
+ </g>
+</svg>
+<figcaption>The loan state machine in <code>loans/models.py</code> and <code>loans/services.py</code>. Dashed edges are corrections.</figcaption>
+</figure>
+
+<h3>Loan lifecycle</h3>
+<ul>
+ <li><strong>Apply.</strong> A member (<code>POST /me/loans/</code>) or officer creates a PENDING loan. Interest rate and application fee are copied from the product so the applicant is held to what they were shown. The destination bank is snapshotted; while PENDING it tracks the member's bank details, from APPROVED it is frozen.</li>
+ <li><strong>Approve.</strong> <code>approve_loan()</code>. Loans at or over the risk <code>LARGE_AMOUNT</code> (₦500,000) must go through Approvals and a second officer (<code>needs_second_officer</code>). Held loans and loans inside a witness window don't move.</li>
+ <li><strong>Pay out.</strong> If the loan has a bank code and account and the wallet covers it, approval pays it immediately via <code>disburse_loan_electronically()</code> → <code>send_payout()</code>. Otherwise it stays APPROVED and the officer is told why (wallet shortfall figures come from <code>wallet_short_detail</code>), and can disburse as cash.</li>
+ <li><strong>Schedule.</strong> <code>build_schedule()</code> creates flat-rate <code>RepaymentInstalment</code>s (<code>loans/amortization.py</code>): interest is a one-off percentage of principal, not annualised; equal monthly payments, rounding absorbed by the last.</li>
+ <li><strong>Repay.</strong> Officer-recorded cash, a member-reported bank transfer that an officer confirms or rejects, or online via Paystack with the fee grossed up. Repayments fill the earliest unpaid instalment first.</li>
+ <li><strong>Check.</strong> <code>loans/health.py</code> and <code>manage.py check_loans</code> find impossible states (DISBURSED with no journal, and so on); <code>loans/verification.py</code> answers "was this loan really paid out?" from ledger and provider evidence.</li>
+</ul>
+
+<h3>The disbursement wallet and payouts</h3>
+<p>Collections settle to the society's own bank, which a transfer API cannot reach. To pay out electronically the society funds a wallet (<code>POST /wallet/topup/</code>, confirmed by <code>/wallet/verify/</code>), credited <em>net</em> of Paystack's fee. Every <code>Payout</code> debits ledger 1020 <strong>when it is initiated</strong>, not when it succeeds, so two payouts cannot both pass the balance check and overdraw the real balance. A failure reverses the journal.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Payout status</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>queued</code></td><td>Created; provider not yet called.</td></tr>
+<tr><td><code>held</code></td><td>Stopped by the fraud checks. Wallet already debited; the platform releases or blocks it.</td></tr>
+<tr><td><code>pending</code></td><td>Provider accepted it; in flight.</td></tr>
+<tr><td><code>success</code></td><td>Paid.</td></tr>
+<tr><td><code>failed</code> / <code>reversed</code></td><td>Did not land; journal reversed.</td></tr>
+</tbody></table></div>
+<p>Webhooks can be missed, so <code>POST /payouts/{id}/recheck/</code> (and <code>recheck-all</code>) asks Paystack what actually happened. Destinations are snapshotted on the payout so the record of where money went survives later edits. Wallet withdrawal back to the society's bank is never plan-gated: it is their money.</p>
+
+<h3>Savings withdrawals and dividends</h3>
+<p><strong>Withdrawals</strong> (<code>savings/services.py</code>) are two steps: <code>request_withdrawal</code> records intent and raises an approval; <code>pay_withdrawal</code> runs only from the approval, re-checks the balance (two pending requests could overdraw together), screens for fraud and posts. <strong>Dividends</strong> (<code>dividends/services.py</code>) distribute only surplus (income less expenses plus retained surplus), either a fixed pool shared pro-rata or a rate on share capital; declared as a DRAFT, posted only after a second officer approves, reversed (never deleted) if wrong.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="controls" data-t="Controls: approvals, fraud, audit">
+<h2>Controls: approvals, fraud checks, audit</h2>
+<h3>Maker-checker approvals (<code>approvals/</code>)</h3>
+<p>An officer submits; a <em>different</em> privileged officer approves at <code>POST /approvals/{id}/approve/</code>, and <code>approvals.services._execute()</code> runs the action. If the action fails (the surplus no longer covers a dividend, say) the request stays pending and the approver sees why. A sole Secretary approving their own request above <code>SELF_APPROVAL_LIMIT</code> is held for the platform.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Action</th><th>Executes</th></tr></thead>
+<tbody>
+<tr><td><code>loan.approve</code></td><td><code>loans.services.approve_loan</code> (and auto pay-out)</td></tr>
+<tr><td><code>loan.disburse</code></td><td><code>loans.services.disburse_loan</code></td></tr>
+<tr><td><code>dividend.post</code></td><td><code>dividends.services.post_dividend</code></td></tr>
+<tr><td><code>coop.bank_update</code></td><td><code>tenants.services.apply_bank_detail_change</code></td></tr>
+<tr><td><code>savings.withdraw</code></td><td><code>savings.services.pay_withdrawal</code></td></tr>
+<tr><td><code>member.bank_update</code></td><td><code>accounts.bank_changes.apply_member_bank_change</code></td></tr>
+</tbody></table></div>
+<p>Bank details are special because changing them redirects every future payment. A member changing their own account applies at once (and they are told). An officer filling a blank applies at once. An officer <em>replacing</em> an existing account becomes a <code>MemberBankChange</code> or <code>BankDetailChange</code> waiting for a second officer, carrying old and new values including the bank code.</p>
+
+<h3>Fraud checks (<code>risk/</code>)</h3>
+<p><code>risk.services.screen(movement)</code> runs the rules in <code>risk/rules.py</code> over money about to leave. A finding records a <code>RiskAlert</code> and emails the platform. A <em>high</em> finding on money that hasn't left makes the alert <code>HELD</code>; the caller sees <code>alert.is_held</code> and stops. The platform then releases, blocks or dismisses on <code>/platform/risk</code>. Thresholds are in naira, overridable via <code>settings.RISK</code>:</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Limit</th><th>Default</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>LARGE_AMOUNT</code></td><td>₦500,000</td><td>Reported to the platform; also the two-officer line for loans</td></tr>
+<tr><td><code>HOLD_AMOUNT</code></td><td>₦2,000,000</td><td>Held until the platform releases it</td></tr>
+<tr><td><code>UNLINKED_AMOUNT</code></td><td>₦250,000</td><td>Money leaving with no loan or withdrawal behind it: held</td></tr>
+<tr><td><code>SHARE_OF_FUNDS</code></td><td>20%</td><td>One movement taking this share of member funds</td></tr>
+<tr><td><code>VELOCITY_SHARE</code></td><td>30%</td><td>Everything out in 24h as a share of member funds: held</td></tr>
+<tr><td><code>FRESH_MEMBER_BANK_HOURS</code></td><td>48</td><td>Payout to a recently changed member account (held if an officer changed it)</td></tr>
+<tr><td><code>FRESH_COOP_BANK_HOURS</code></td><td>72</td><td>Wallet withdrawal to a recently changed collection account: held</td></tr>
+<tr><td><code>NEW_MEMBER_DAYS</code> / <code>_AMOUNT</code></td><td>30 days / ₦100,000</td><td>Large money to a new joiner</td></tr>
+<tr><td><code>SELF_APPROVAL_LIMIT</code></td><td>₦250,000</td><td>Sole Secretary approving their own request: held</td></tr>
+<tr><td><code>WITNESS_AMOUNT</code> / <code>COUNT</code> / <code>WINDOW_HOURS</code></td><td>₦500,000 / 5 / 24h</td><td>Member witnesses (below)</td></tr>
+</tbody></table></div>
+<p>Other rules: several members paid to one account (ghost members), officers benefiting themselves, and an advisory account-name check with the bank. <strong>Member witnesses</strong> (<code>risk/witnesses.py</code>, wired by signals in <code>risk/signals.py</code>): when a large loan or withdrawal is requested, a few active, verified members are picked at random and told the amount, purpose and requester. Any of them can object within the window (<code>/me/witness-checks/{id}/object/</code>), which holds the money for review. It is an objection window, not a vote.</p>
+<div class="note"><p>The ₦500k report and ₦2M hold lines are confirmed product decisions. The other limits are still the shipped defaults; don't change them without asking.</p></div>
+
+<h3>Audit log (<code>audit/</code>)</h3>
+<p>One entry point: <code>record_action(cooperative=, actor=, action=, entity=, before=, after=)</code>. Entries are append-only, keep who, what, when, and before/after JSON, and show at <code>/audit-logs/</code> and in the console's Activity page. Use dotted action names for new code (<code>ledger.internal_transfer</code>, <code>cooperative.suspend</code>). If two code paths do the same thing (an admin suspending vs. billing auto-suspending), route both through one service so they write the same trail.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="apps" data-t="Backend apps reference">
+<h2>Backend apps, one by one</h2>
+<p>Each app follows the same shape: <code>models.py</code>, <code>services.py</code> (the logic), <code>serializers.py</code>, <code>views.py</code>, <code>admin.py</code>, <code>migrations/</code>, sometimes <code>management/commands/</code>. Tests live centrally in <code>backend/tests/</code>, not in each app.</p>
+<div class="grid2" id="appcards"></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="api" data-t="API reference">
+<h2>API reference</h2>
+<p>All under <code>/api/v1/</code>, registered in <code>backend/config/api.py</code> (a DRF <code>DefaultRouter</code> plus explicit paths). Visit <code>/api/v1/</code> signed in to the browsable API.</p>
+<h3>Conventions</h3>
+<ul>
+ <li><strong>Auth.</strong> <code>POST /auth/token/</code> with <code>{"username": email-or-phone, "password"}</code> returns <code>{"token"}</code>. Send <code>Authorization: Token …</code>. Session auth also works (browsable API, admin).</li>
+ <li><strong>Tenant.</strong> <code>X-Cooperative-Id</code> header on every tenant call. Single-membership users may omit it.</li>
+ <li><strong>Default permission</strong> is <code>IsAuthenticated</code>. Public endpoints opt out explicitly and live under <code>/public/</code> (plus webhooks).</li>
+ <li><strong>Pagination.</strong> 25 per page; <code>?page_size=</code> up to 500; follow <code>next</code>. The web helper <code>getAll()</code> does this for console tables.</li>
+ <li><strong>Errors.</strong> DRF shapes (<code>{"detail": "…"}</code> or field errors). Domain refusals carry codes: <code>subscription_lapsed</code>, <code>plan_feature</code>. Services raise domain exceptions (<code>LoanError</code>, <code>ContributionError</code>…) that views turn into 400s with the message, which is written for the officer to read.</li>
+ <li><strong>Throttles</strong> (per view, scoped): login 30/min, password reset 5/hour, access code 20/hour, password change 10/hour, signup 10/hour, invoice pay link 20/hour.</li>
+ <li><strong>Money</strong> is serialised as decimal strings (<code>"5000.00"</code>), never floats.</li>
+</ul>
+<div id="apitables"></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="comms" data-t="Email, SMS and notifications">
+<h2>Email, SMS and notifications</h2>
+<div class="grid2">
+ <div class="card"><h4>Email (<code>communications/email.py</code>)</h4><p>Everything goes through <code>send_branded_email()</code>: society-branded HTML plus plain text, templates in <code>backend/templates/emails/</code>. Failures are logged to <code>api.errors</code>, never swallowed. Console backend in dev; Brevo SMTP in prod. <code>DEFAULT_FROM_EMAIL</code> must be a sender Brevo has verified or mail is silently dropped. Test with <code>manage.py send_test_email you@example.com</code>.</p></div>
+ <div class="card"><h4>SMS (<code>communications/sms.py</code>)</h4><p>Only for what must reach someone with no email: access codes. <code>SMS_BACKEND</code>: <code>termii</code> (live), <code>console</code> (dev default, prints), <code>locmem</code> (tests, <code>sms.outbox</code>), empty (off). Guards: allowed country codes (default 234), a 24-hour global cap (<code>SMS_DAILY_LIMIT</code>), per-phone rate checks.</p></div>
+ <div class="card"><h4>In-app notifications</h4><p><code>communications.services.notify()</code> writes a <code>Notification</code>; <code>notify_member()</code> adds email. Announcements fan out with <code>broadcast()</code> respecting each member's <code>ChannelPreference</code>. SMS and WhatsApp fan-out are still stubs.</p></div>
+ <div class="card"><h4>Bulk email, in slices</h4><p>Officers email members (<code>member_mailing.py</code>) and the platform emails officers (<code>platform_admin/mailing.py</code>). Recipients are fixed at send time; <code>deliver_pending(budget)</code> sends for a few seconds per call, and the page keeps calling until done. Cron commands finish anything left.</p></div>
+</div>
+<p>Receipts (<code>communications/receipts.py</code>) go to members after contributions and repayments; officer alerts go to privileged officers. Both never raise.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="platform" data-t="Billing, plans, onboarding, referrals">
+<h2>Billing, plans, onboarding, referrals</h2>
+<ul>
+ <li><strong>Provisioning.</strong> <code>tenants.services.provision_cooperative()</code> is the only way a cooperative is created (signup, platform wizard, seeds): it seeds the chart of accounts, the four roles, an unverified KYC record, and a free-trial subscription.</li>
+ <li><strong>Signup.</strong> <code>POST /public/apply/</code> → <code>accounts.join_services.sign_up_cooperative()</code>: live at once, founder becomes first officer. People ask to join with <code>POST /public/join/</code> or an invite link <code>/join/&lt;code&gt;</code>; they get no account until an officer approves the <code>JoinRequest</code>. <code>check_officer_remains()</code> refuses any change that would leave a society with no officer.</li>
+ <li><strong>Billing</strong> (<code>platform_admin/billing.py</code>). Trial for <code>BILLING_TRIAL_DAYS</code> (30), then monthly or annual invoices; due in 7 days; reminders every 3; suspended 30 days past due. <code>plan_for()</code> picks the plan from the active member band. <code>run_billing</code> is safe to run twice and supports dry runs. Officers pay from an emailed pay link (<code>/billing/pay/:token</code>, token is the authorisation) or renew in the console.</li>
+ <li><strong>Onboarding pipeline</strong> (<code>OnboardingItem</code>): stages advanced by the platform; reaching go-live activates the tenant and sends the go-live email.</li>
+ <li><strong>Referrals</strong> (<code>referrals/</code>): a referrer's link credits a signing-up society to them; each paid invoice earns <code>commission_percent</code> for <code>commission_months</code>; officers can't earn from their own society; payouts are requested and marked paid by the platform.</li>
+ <li><strong>Featured placement</strong> (<code>platform_admin/featured.py</code>): societies pay to top the public directory for some days; limited slots; <code>FEAT-</code> references.</li>
+ <li><strong>Public site.</strong> Copy and images are editable in the Django admin (<code>SiteContent</code> and friends) and served by <code>/public/site-content/</code>; legal pages are <code>LegalDocument</code>s edited on <code>/platform/legal</code> (<code>privacy</code> and <code>terms</code> slugs are fixed because Google Play links them).</li>
+ <li><strong>Private media.</strong> Member photos, member documents and society KYC papers are served only through signed, expiring URLs (<code>core/media.py</code>, TTL <code>PRIVATE_MEDIA_TTL</code>). Serializers rewrite those fields with <code>sign_private_urls</code>. Logos and site images stay public.</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="frontend" data-t="Frontend (React)">
+<h2>Frontend: one React app, three surfaces</h2>
+<p><strong>Stack:</strong> Vite 8, React 19, TypeScript 6, Tailwind CSS v4 (tokens in <code>@theme</code>), React Router 7, TanStack Query 5, axios, Recharts 3, <code>vite-plugin-pwa</code>. Lint with oxlint. Path alias <code>@/</code> → <code>src/</code>.</p>
+<pre><code>frontend/src/
+├── main.tsx          QueryClient (staleTime 30s, retry 1) · BrowserRouter · AuthProvider · ToastProvider
+├── App.tsx           every top-level route and its guard
+├── theme.css         design tokens: green #0b4f3a, gold #d99e2b, paper #f4f1ea, fonts, radii
+├── api/
+│   ├── client.ts     axios instance, Token + X-Cooperative-Id interceptor, 401 handling
+│   ├── session.ts    localStorage: token, active coop, cached /me/, impersonation snapshot
+│   ├── auth.ts       login, fetchMe, password reset, landingSurface()
+│   ├── types.ts      TypeScript shapes of every API response (~1,500 lines)
+│   ├── hooks.ts      useQuery hooks (reads)       mutations.ts  useMutation hooks (writes)
+│   ├── outbox.ts     offline write queue          useOutbox.ts  replay on reconnect
+│   └── public.ts signup.ts referrals.ts risk.ts featured.ts …  per-feature API modules
+├── auth/             AuthContext, guards (RequireAuth, RequireSurface), login and reset pages
+├── ui/               design-system primitives (below)
+├── lib/              format.ts (naira, dates), paystack.ts, apiError.ts, download.ts, hooks
+├── console/          officers: ConsoleShell, ConsoleRoutes, pages/
+├── member/           members: MemberShell (bottom tabs on phone, sidebar on desktop), pages/
+├── platform/         Startup Ripple: PlatformShell, PlatformRoutes, pages/
+├── marketing/        landing, signup, directory, society page, legal, account deletion
+├── billing/          InvoicePayPage (public pay link)
+└── refer/            refer and earn</code></pre>
+
+<h3>Routes and surfaces (<code>App.tsx</code>)</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Path</th><th>Guard</th><th>Pages</th></tr></thead>
+<tbody>
+<tr><td><code>/console/*</code></td><td>Signed in, holds an office somewhere</td><td>Dashboard, Members, Member detail, Join requests, Deletion requests, Ledger, Contribution types, Reconciliation, Governance, Reports, Activity, Loans, Wallet, Withdrawals, Payouts, Approvals, Dividends, Announcements, Email, Featured, Settings, Verification, Guide</td></tr>
+<tr><td><code>/app/*</code></td><td>Signed in</td><td>Home, Savings, Contribute, Pay (mock + callback), Vote, Loans, Loan detail, Savings goals, Dividends, Checks (witness), Profile</td></tr>
+<tr><td><code>/platform/*</code> and <code>/analytics</code></td><td>Platform admin</td><td>Command centre, Cooperatives, Cooperative detail, Users, Provision, Verification queue, Risk, Email, Referrals, Legal, Onboarding, Billing, Featured, White label, Analytics, Health, Settings, Guide, Site activity</td></tr>
+<tr><td><code>/refer/*</code></td><td>Signed in</td><td>Referrer dashboard</td></tr>
+<tr><td><code>/</code>, <code>/signup</code>, <code>/join/:code</code>, <code>/cooperatives</code>, <code>/c/:slug</code>, <code>/privacy</code>, <code>/terms</code>, <code>/legal/:slug</code>, <code>/login</code>, <code>/forgot-password</code>, <code>/access-code</code>, <code>/reset-password</code>, <code>/verify-email</code>, <code>/billing/pay/:token</code>, <code>/account/delete</code></td><td>Public</td><td>Marketing and auth</td></tr>
+</tbody></table></div>
+<p><code>landingSurface(user)</code> sends platform admins to <code>/platform</code>, anyone holding an office to <code>/console</code>, referrer-only accounts to <code>/refer</code>, everyone else to <code>/app</code>. <code>RequireSurface</code> redirects to the right surface instead of showing a dead end, and switches a multi-society officer to a society where they hold office.</p>
+
+<h3>Data fetching patterns</h3>
+<pre><code>// api/hooks.ts — reads. Keys include the active cooperative so switching refetches.
+export function useMembers(params?: { status?: string }) {
+  const coop = useCoopKey()
+  return useQuery({
+    queryKey: ['members', coop, params],
+    queryFn: () => getAll&lt;Member&gt;('/members/', { params }),   // follows every page
+  })
+}
+
+// api/mutations.ts — writes. Invalidate everything: the ledger, dashboards and
+// lists are too interconnected to invalidate selectively.
+export function useRecordContribution() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: (input: RecordContributionInput) =&gt;
+      api.post('/contributions/record/', input).then((r) =&gt; r.data),
+    onSuccess: invalidate,
+  })
+}</code></pre>
+<ul>
+ <li><strong>Don't set a default <code>Content-Type: application/json</code></strong> on the axios client. axios would then JSON-encode <code>FormData</code> and every upload would fail with "The submitted data was not a file".</li>
+ <li>A 401 always clears the session but only redirects to <code>/login</code> when the page needs auth (<code>PUBLIC_PATHS</code> in <code>client.ts</code>).</li>
+ <li>Platform pages acting on another society pass <code>X-Cooperative-Id</code> explicitly (<code>usePlatformMembers</code>); the interceptor never overwrites an explicit header.</li>
+ <li>Turn API errors into messages with <code>lib/apiError.ts</code>; show them with the toast from <code>ui/toast.tsx</code>.</li>
+ <li>Wrap query results in <code>ui/QueryState.tsx</code> for consistent loading, error and empty states.</li>
+</ul>
+
+<h3>Design system</h3>
+<p>Tokens live only in <code>theme.css</code>; feature code never hard-codes hex. Fonts: Bricolage Grotesque (display), Hanken Grotesk (UI), IBM Plex Mono (figures and references); icons from Material Symbols Rounded via <code>ui/Icon.tsx</code>. Primitives in <code>src/ui/</code>:</p>
+<p><span class="tag">Button</span><span class="tag">Card</span><span class="tag">GreenCard</span><span class="tag">StatTile</span><span class="tag">Table</span><span class="tag">Charts</span><span class="tag">Modal</span><span class="tag">Field</span><span class="tag">Badge</span><span class="tag">Avatar</span><span class="tag">PageHeader</span><span class="tag">EmptyState</span><span class="tag">QueryState</span><span class="tag">Spinner</span><span class="tag">toast</span><span class="tag">SidebarShell</span><span class="tag">GuideLayout</span><span class="tag">BankSelect</span><span class="tag">MemberSearchSelect</span><span class="tag">CooperativeSearchSelect</span><span class="tag">StateLGASelect</span><span class="tag">BrandAssetField</span><span class="tag">ImmutableNotice</span><span class="tag">ImpersonationBanner</span><span class="tag">VerifiedBadge</span><span class="tag">SampleBadge</span><span class="tag">ScrollToTop</span><span class="tag">Logo</span><span class="tag">PlatformMark</span></p>
+<p>Societies white-label the console and member app with their own logo, favicon and brand colour (<code>useFavicon</code>, <code>lib/color.ts</code>) when their plan includes <code>custom_branding</code>.</p>
+
+<h3>PWA and offline</h3>
+<p>The service worker is active only in production builds. GET <code>/api/</code> reads are <em>NetworkFirst</em> (5s timeout, cached 24h) so a member can view savings offline; the cached <code>/me/</code> lets the app boot offline, and the session is cleared only on a real 401. Votes and contributions made offline go into the <strong>outbox</strong> (<code>api/outbox.ts</code>), show in <code>member/SyncBanner.tsx</code>, and replay on reconnect; the server dedupes them (unique ballot, client-generated <code>psp_reference</code>).</p>
+<div class="warn"><p><code>navigateFallbackDenylist</code> in <code>vite.config.ts</code> must mirror the prefixes the Django SPA catch-all excludes (<code>api</code>, <code>api-auth</code>, <code>admin</code>, <code>media</code>, <code>static</code>). If you add a server-rendered path to one list, add it to the other, or the service worker will answer it with the SPA shell. That is how <code>/admin/</code> once bounced to the platform dashboard.</p></div>
+<p>Known limitation: cached API responses are keyed by URL, so on a shared device a signed-out user's data could be read from cache until it expires. Fine for personal phones; clear the <code>coop-api</code> cache on logout before targeting shared devices.</p>
+
+<h3>Impersonation</h3>
+<p>A platform admin can start a consent-gated, audit-logged support session (<code>POST /cooperatives/{id}/impersonate/</code>). <code>session.startImpersonation()</code> stashes the admin's own token, swaps in the minted one, and reloads; <code>ImpersonationBanner</code> offers the way back.</p>
+
+<h3>Verification scripts</h3>
+<p>In <code>frontend/scripts/</code>, run against <code>npm run preview</code> with the backend up: <code>offline-check.mjs</code> (offline reads), <code>offline-write-check.mjs</code> (offline vote syncs), <code>pay-flow-check.mjs</code>, <code>paystack-modal-check.mjs</code>, <code>shot.mjs</code> (Playwright screenshot helper).</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="mobile" data-t="Mobile (Flutter)">
+<h2>Mobile: the Flutter member app</h2>
+<p>A native member app on the same API. Package <code>cooperativeos_mobile</code>, Android <code>applicationId co.startupripple.cooperativeos</code> (permanent once published), version in <code>pubspec.yaml</code> (currently <code>1.1.24+27</code>; bump the <code>+N</code> build number before every store upload). Dependencies: <code>http</code>, <code>shared_preferences</code>, <code>intl</code>, <code>path_provider</code>, <code>open_filex</code>, <code>webview_flutter</code>, <code>image_picker</code>. No state-management package: plain <code>StatefulWidget</code>s and <code>FutureBuilder</code>s.</p>
+<pre><code>mobile/lib/
+├── main.dart               kApiBase (--dart-define API_BASE), boots Login or MemberScaffold
+├── api.dart                Api client + every model class (~1,850 lines)
+├── theme.dart              green/gold/paper tokens mirroring theme.css
+├── format.dart             naira, dates, initials
+├── widgets.dart            GreenPanel, AppCard, SectionTitle …
+└── screens/
+    ├── login_screen.dart · password_sheets.dart (forgot password, access code)
+    ├── member_scaffold.dart   bottom nav: Home · Savings · Contribute · Vote · Profile
+    ├── home_tab · savings_tab (statement + PDF) · contribute_tab · vote_tab · profile_tab
+    ├── loans_screen · loan_detail_screen · bank_transfer_screen
+    ├── savings_goals_screen · dividends_screen · refer_screen
+    ├── find_cooperative_screen · join_screen · cooperatives_sheet (switch society)
+    └── payment_webview · mock_checkout · legal_webview</code></pre>
+<h3>How it talks to the API</h3>
+<ul>
+ <li><code>Api</code> holds the token and cooperative id, persists them in <code>shared_preferences</code> under <code>coop.token</code> and <code>coop.cooperativeId</code>, and adds the same two headers as the web client.</li>
+ <li><code>_get</code>, <code>_getList</code> (unwraps paginated <code>results</code>), <code>_post</code>, <code>_patch</code>, <code>_delete</code>, <code>_upload</code> (multipart). A 401 logs out; other errors throw <code>ApiException</code> with DRF's own message.</li>
+ <li><code>adoptTenant()</code> repairs old installs that stored a token without a cooperative id; <code>switchCooperative()</code> powers the society switcher.</li>
+ <li>Models parse JSON with <code>fromJson</code> factories; <code>Membership.hasFeature()</code> mirrors plan features.</li>
+ <li>Payments open Paystack in <code>PaymentWebView</code> and intercept the sentinel <code>kPaymentReturnUrl</code>, then call verify. With no live key, <code>mock_checkout.dart</code> stands in.</li>
+</ul>
+<h3>Release essentials</h3>
+<ul>
+ <li>Release signing reads <code>android/key.properties</code>; without it Gradle falls back to debug keys with a warning. Treat that warning as a stop sign for anything members install.</li>
+ <li><code>flutter build apk --release</code> for the side-loaded APK on the website (uploaded in Django admin → Site content), <code>flutter build appbundle</code> for Play.</li>
+ <li>The release manifest declares only <code>INTERNET</code>; four media permissions merged in by <code>open_filex</code> are removed on purpose. Test PDF download and photo upload on a device after touching this.</li>
+ <li>Full release notes, Play Data Safety answers and the PWA-vs-native rationale are in <code>mobile/README.md</code>.</li>
+</ul>
+<h3>Known gaps</h3>
+<ul>
+ <li>The token is in <code>shared_preferences</code> (plain text in app storage); <code>flutter_secure_storage</code> is the intended home.</li>
+ <li>No offline outbox yet, unlike the PWA.</li>
+ <li><code>kPaymentReturnUrl</code> points at a domain we may not control; it should move to a path on <code>mycooperativeos.com</code>.</li>
+ <li>The README's opening still calls this a five-screen "spike"; the app has grown well past that (loans, transfers, goals, join, find, refer).</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="testing" data-t="Testing">
+<h2>Testing</h2>
+<pre><code>cd backend
+.venv/bin/python -m pytest                     # whole suite, dev settings, SQLite
+.venv/bin/python -m pytest tests/test_ledger.py -q
+.venv/bin/python -m pytest -k "withdrawal and not wallet"</code></pre>
+<p>The suite has been run against MariaDB too; ledger CHECK constraints behave the same. Every money path has tests for its happy path, its idempotency and its refusals. A change to money code without tests will not be merged.</p>
+<h3>Fixtures (<code>tests/conftest.py</code>)</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Fixture</th><th>Gives you</th></tr></thead>
+<tbody>
+<tr><td><code>coop</code></td><td>"Ìmọ̀lè Multipurpose CS": provisioned and KYC-verified, chart of accounts and roles seeded</td></tr>
+<tr><td><code>unverified_coop</code></td><td>A society straight out of signup (no money movement allowed)</td></tr>
+<tr><td><code>other_coop</code></td><td>A second verified tenant, for isolation tests</td></tr>
+<tr><td><code>member_funds</code></td><td>Account 2000 of <code>coop</code></td></tr>
+<tr><td><code>dues_type</code></td><td>A ₦5,000 monthly mandatory contribution type crediting 2000</td></tr>
+<tr><td><code>member</code> / <code>make_member</code></td><td>An active member (IMC-0847) / a factory for more</td></tr>
+<tr><td><code>observer_role</code></td><td>A read-only office (officer, not privileged)</td></tr>
+<tr><td><code>_sms_outbox</code> (autouse)</td><td>SMS goes to <code>communications.sms.outbox</code>, like <code>mail.outbox</code></td></tr>
+</tbody></table></div>
+<h3>A test in house style</h3>
+<pre><code>import pytest
+from decimal import Decimal
+from contributions.services import record_contribution
+from ledger.services import member_balance
+
+pytestmark = pytest.mark.django_db
+
+def test_cash_contribution_credits_member(coop, member, dues_type):
+    record_contribution(cooperative=coop, membership=member,
+                        contribution_type=dues_type, amount="5000", channel="cash")
+    assert member_balance(member) == Decimal("5000.00")</code></pre>
+<p>API tests use DRF's <code>APIClient</code> with <code>force_authenticate</code> and pass <code>HTTP_X_COOPERATIVE_ID</code>. For notifications, assert on <code>mail.outbox</code> and remember receipts send on commit (use <code>django_capture_on_commit_callbacks</code>).</p>
+<h3>Frontend and mobile</h3>
+<p>Frontend: <code>npm run build</code> is the typecheck gate; <code>npm run lint</code>; the Playwright scripts above for PWA and payment flows. Mobile: <code>flutter analyze</code> and <code>flutter test</code> (widget tests for login, join, find cooperative, access code, forgot password).</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="deploy" data-t="Deployment and operations">
+<h2>Deployment and operations</h2>
+<p>Production runs on cPanel ("Setup Python App" / Passenger), with MySQL or MariaDB. <code>DEPLOY_CPANEL.md</code> is the full runbook, including a troubleshooting tree for 404s. The short version:</p>
+<ol class="steps">
+ <li><b>Build the SPA locally</b> (cPanel has no Node): <code>cd frontend &amp;&amp; npm run build</code>.</li>
+ <li><b>Copy it into the backend repo</b>: <code>rm -rf backend/frontend_dist &amp;&amp; cp -r frontend/dist backend/frontend_dist</code>, then in <code>backend/</code>: <code>git add -A frontend_dist</code>, commit ("Rebuilt frontend_dist"), push.</li>
+ <li><b>On the server</b>: <code>git pull</code>, <code>pip install -r requirements.txt</code> (never the dev file), take a <code>mysqldump</code>, <code>python manage.py migrate</code>, <code>collectstatic --noinput</code>.</li>
+ <li><b>Restart</b> the app from Setup Python App. Passenger caches code.</li>
+ <li><b>Verify</b>: <code>python manage.py check --deploy</code> (custom checks warn about a missing SPA build, undeliverable email and broken SMS config), then load <code>/</code>, <code>/admin/</code>, <code>/api/v1/</code> and a deep link like <code>/app/savings</code>.</li>
+</ol>
+<p>WhiteNoise serves <code>/static</code> and the Vite build from the URL root (<code>WHITENOISE_ROOT</code>); <code>core/static_headers.py</code> gives hashed assets long cache lifetimes and keeps <code>sw.js</code> and the manifest uncached. Never copy the SPA into <code>public_html</code>: files on disk shadow the app.</p>
+
+<h3>Environment variables (production)</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Variable</th><th>Required</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>DJANGO_SECRET_KEY</code>, <code>DJANGO_ALLOWED_HOSTS</code></td><td>Yes</td><td>App refuses to boot without them</td></tr>
+<tr><td><code>MYSQL_DB</code>, <code>MYSQL_USER</code>, <code>MYSQL_PASSWORD</code> (+ <code>_HOST</code>, <code>_PORT</code>)</td><td>Yes</td><td>PyMySQL driver; run <code>fix_db_charset</code> once if the database was created latin1</td></tr>
+<tr><td><code>SITE_URL</code></td><td>Yes in practice</td><td>Absolute links in emails</td></tr>
+<tr><td><code>PAYSTACK_SECRET_KEY</code>, <code>PAYSTACK_PUBLIC_KEY</code></td><td>For payments</td><td><code>PAYSTACK_USE_SUBACCOUNT</code>, fee overrides, <code>PAYSTACK_SUBACCOUNT_PERCENTAGE</code> (keep 0)</td></tr>
+<tr><td><code>EMAIL_HOST</code>, <code>EMAIL_HOST_USER</code>, <code>EMAIL_HOST_PASSWORD</code>, <code>DEFAULT_FROM_EMAIL</code></td><td>For email</td><td>Brevo; sender must be verified</td></tr>
+<tr><td><code>TERMII_API_KEY</code>, <code>TERMII_SENDER_ID</code></td><td>For SMS</td><td><code>SMS_DAILY_LIMIT</code>, <code>SMS_ALLOWED_COUNTRY_CODES</code></td></tr>
+<tr><td><code>BILLING_*</code></td><td>No</td><td>Trial, due, reminder, suspend days</td></tr>
+<tr><td><code>CSRF_TRUSTED_ORIGINS</code>, <code>CORS_ALLOWED_ORIGINS</code>, <code>FRONTEND_DIST</code>, <code>WHITE_LABEL_CNAME_TARGET</code>, <code>PRIVATE_MEDIA_TTL</code>, <code>DJANGO_LOG_DIR</code></td><td>No</td><td>Defaults suit the single-domain layout</td></tr>
+</tbody></table></div>
+<p>The live <code>.env</code> contains real keys. Interns never need it, never edit it, and never paste values from it anywhere. Ask for test keys if a task genuinely needs them.</p>
+
+<h3>Scheduled jobs and management commands</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Command</th><th>When</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>run_billing</code></td><td>Daily cron</td><td>Raise invoices, mark overdue, remind, suspend. Idempotent; <code>--dry-run</code></td></tr>
+<tr><td><code>send_reminders</code></td><td>Daily cron</td><td>Contribution arrears and upcoming-meeting reminders</td></tr>
+<tr><td><code>recheck_pending_payments</code></td><td>Cron</td><td>Settle top-ups and repayments whose browser return never came</td></tr>
+<tr><td><code>send_member_emails</code>, <code>send_platform_emails</code></td><td>Cron</td><td>Finish bulk sends left half-done</td></tr>
+<tr><td><code>refresh_banks</code></td><td>After deploy</td><td>Pull Paystack's bank list (codes are required for subaccounts and transfers)</td></tr>
+<tr><td><code>check_loans [--fix-safe]</code></td><td>On demand</td><td>Report inconsistent loans; fix only ledger-safe ones</td></tr>
+<tr><td><code>send_test_email</code>, <code>send_golive_email</code></td><td>Support</td><td>Prove mail config; resend a go-live email</td></tr>
+<tr><td><code>seed_demo</code>, <code>seed_platform</code></td><td>Local only</td><td>Demo data. Refused in production without <code>--i-know-this-is-production</code></td></tr>
+<tr><td><code>backfill_*</code>, <code>move_repayments_to_wallet</code>, <code>check_phone_identities</code>, <code>fix_db_charset</code></td><td>One-off</td><td>Data repairs from past fixes; read the docstring before running</td></tr>
+</tbody></table></div>
+<p>Logs: <code>backend/logs/app.log</code> (rotating, 5 × 5 MB) and stderr. Loggers: <code>django.request</code>, <code>api.errors</code> (every API failure), <code>payments</code> (provider failures members aren't shown).</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="recipes" data-t="How-to recipes">
+<h2>How-to recipes</h2>
+<h3>Add a tenant-scoped model with an endpoint</h3>
+<ol class="steps">
+ <li><b>Model.</b> In the app's <code>models.py</code>: <code>class Thing(TenantScopedModel, TimeStampedModel)</code>. Add <code>Meta.ordering</code> (paginated lists need a stable order) and per-cooperative <code>UniqueConstraint</code>s that include <code>cooperative</code>. If the model lives in a separate module, import it from <code>models.py</code> or no migration is generated.</li>
+ <li><b>Migration.</b> <code>.venv/bin/python manage.py makemigrations &lt;app&gt;</code>; read the file before committing.</li>
+ <li><b>Service.</b> Put create/update rules in <code>services.py</code>, taking <code>cooperative</code> and <code>actor</code> explicitly, <code>@transaction.atomic</code>, with <code>record_action()</code> for anything an auditor would ask about.</li>
+ <li><b>Serializer and viewset.</b> <code>class ThingViewSet(TenantScopedViewMixin, viewsets.ModelViewSet)</code>, <code>get_queryset()</code> returning <code>Thing.objects…</code>, the right permission class. Add <code>RequiresFeatureMixin</code> before the tenant mixin if a plan feature gates it.</li>
+ <li><b>Route.</b> <code>router.register("things", ThingViewSet, basename="thing")</code> in <code>config/api.py</code>.</li>
+ <li><b>Admin.</b> Register it; platform admin classes use <code>core.admin</code>'s unscoped mixins.</li>
+ <li><b>Tests.</b> Service behaviour, permissions (member refused, officer allowed, lapsed refused) and tenant isolation.</li>
+ <li><b>Frontend.</b> Add the type to <code>api/types.ts</code>, a hook in <code>hooks.ts</code>, mutations in <code>mutations.ts</code>, then the page.</li>
+</ol>
+
+<h3>Add a console page</h3>
+<ol class="steps">
+ <li>Create <code>console/pages/ThingsPage.tsx</code> using <code>PageHeader</code>, <code>Card</code>, <code>Table</code>, <code>QueryState</code>.</li>
+ <li>Add <code>&lt;Route path="things" …&gt;</code> in <code>console/ConsoleRoutes.tsx</code>.</li>
+ <li>Add the nav item in <code>console/ConsoleShell.tsx</code> (a <code>badge</code> count only for work waiting).</li>
+ <li>Hide write buttons unless <code>activeMembership.is_privileged</code>; the API refuses anyway, the UI should not invite a 403.</li>
+ <li>If the page should open while the subscription is lapsed, add it to <code>OPEN_WHILE_LAPSED</code> in <code>console/subscription.ts</code>.</li>
+</ol>
+
+<h3>Add a new kind of money movement</h3>
+<ul class="check">
+ <li>It posts through <code>post_journal()</code> with a unique, prefixed reference.</li>
+ <li>Online money is PENDING until the provider confirms; confirm is idempotent.</li>
+ <li>Money leaving is screened with <code>risk.services.screen()</code> and honours <code>is_held</code>.</li>
+ <li>Money leaving needs an approval action if one officer could misuse it.</li>
+ <li>Outbound transfers go through <code>send_payout()</code> so the wallet is debited at initiation.</li>
+ <li>It is gated on society verification and, if relevant, a plan feature.</li>
+ <li>It writes an audit entry and notifies on commit.</li>
+ <li>Reconciliation can see it (a <code>PaymentEvent</code>, internal if no provider).</li>
+ <li>Tests cover success, replay, refusal, and the reversal path.</li>
+</ul>
+
+<h3>House style</h3>
+<ul>
+ <li><strong>Comments explain why.</strong> Follow the existing docstrings: say what the code protects against, name the failure it prevents. Don't narrate what the next line does.</li>
+ <li><strong>User-facing messages are plain English for officers</strong>, often with the numbers ("Cash holds 12,000.00, so 20,000.00 cannot be moved out of it"). Error text from services is shown verbatim.</li>
+ <li><strong>Money is <code>Decimal</code></strong> in Python and a string over the wire. Never float.</li>
+ <li><strong>Lazy imports inside functions</strong> are used deliberately to avoid circular app dependencies (payments must not import loans at module level). Keep that pattern.</li>
+ <li><strong>Soft links across apps</strong> (<code>kind</code> + <code>object_id</code>, as in <code>Payout</code> and <code>ApprovalRequest</code>) rather than foreign keys that would invert app dependencies.</li>
+ <li><strong>Commits</strong>: short imperative subject describing the user-visible change ("Fraud checks: hold risky payouts…"). Agree the branching and review process with your lead before your first push.</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="gotchas" data-t="Gotchas and stale docs">
+<h2>Gotchas and stale docs</h2>
+<div class="tw"><table class="stack">
+<thead><tr><th>Where</th><th>What to know</th></tr></thead>
+<tbody>
+<tr><td>Top-level <code>README.md</code></td><td>Says the suite is 49 tests and that several platform panels use sample data. It is now ~1,300 tests and those panels are live.</td></tr>
+<tr><td><code>frontend/README.md</code></td><td>Mentions <code>src/platform/mockData.ts</code>; that file no longer exists. Its "run the backend" commands assume the repo root, but the backend is in <code>backend/</code>.</td></tr>
+<tr><td><code>DEPLOY_CPANEL.md</code></td><td>Earlier versions said media was public and the project had no git. Both are fixed: private media is signed, and both repos exist.</td></tr>
+<tr><td>Two <code>AppendOnlyModel</code>s</td><td><code>core.models</code> (raises <code>ImmutableRecordError</code>, used by audit and votes) and <code>ledger.models</code> (raises <code>ImmutableLedgerError</code>). Intentional; don't merge them casually.</td></tr>
+<tr><td>Permissions vs tenant binding</td><td>Permission classes run before the tenant is bound, so they must resolve it themselves. A permission that reads <code>get_current_cooperative()</code> sees <code>None</code>.</td></tr>
+<tr><td>Field names</td><td><code>Cooperative.state</code> and <code>.lga</code> hold region and locality for any country; labels come from <code>core/reference_data.py</code>.</td></tr>
+<tr><td>Search</td><td>Society search uses <code>search_name</code> (accent-folded) so "Imole" finds "Ìmọ̀lè" on MySQL and SQLite alike.</td></tr>
+<tr><td>URL ordering</td><td>In <code>config/api.py</code>, <code>public/invoice/verify/</code> is declared before <code>public/invoice/&lt;token&gt;/</code> on purpose. Watch for the same trap when adding paths.</td></tr>
+<tr><td>Flutterwave</td><td>Webhook verification and normalisation exist; checkout, subaccounts and payouts are Paystack-only.</td></tr>
+<tr><td>Not built yet</td><td>Live SMS and WhatsApp announcements, USSD, a background worker, a mobile offline queue, secure token storage on mobile.</td></tr>
+</tbody></table></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="firstweek" data-t="First-week checklist">
+<h2>First-week checklist</h2>
+<div class="grid2">
+ <div class="card"><h4>Setup</h4>
+  <ul class="check">
+   <li>Backend running, <code>seed_demo</code> done, pytest green locally</li>
+   <li>Frontend on :5173, signed in as all three demo users</li>
+   <li>Flutter app on a simulator against your local API</li>
+   <li>Paid a contribution through the mock checkout and watched the balance, ledger and reconciliation update</li>
+   <li>Approved a withdrawal as a second officer (create one with another seeded officer)</li>
+  </ul>
+ </div>
+ <div class="card"><h4>Understanding</h4>
+  <ul class="check">
+   <li>Can explain why <code>Membership.objects.count()</code> is 0 in <code>manage.py shell</code></li>
+   <li>Can write the journal for a cash contribution and its reversal from memory</li>
+   <li>Know which permission class to use for a new officer-only list</li>
+   <li>Know why payouts debit the wallet at initiation</li>
+   <li>Know which repo to commit backend changes in</li>
+  </ul>
+ </div>
+</div>
+<h3>Good first tasks</h3>
+<ol class="steps">
+ <li><b>Fix the stale docs</b> listed in <a href="#gotchas">Gotchas</a>. Low risk, and you will read a lot of code doing it.</li>
+ <li><b>Add a missing isolation test</b> for any tenant model you find without one.</li>
+ <li><b>Frontend polish</b>: an empty state or a loading state on a console page that lacks one, using <code>QueryState</code> and <code>EmptyState</code>.</li>
+ <li><b>Mobile</b>: move the auth token to <code>flutter_secure_storage</code>, with a migration that reads the old <code>shared_preferences</code> value once.</li>
+</ol>
+<div class="note"><p><strong>Ask before you touch:</strong> anything in <code>ledger/</code>, <code>payments/services.py</code>, <code>risk/rules.py</code> thresholds, approvals execution, migrations that alter existing money tables, production settings, or anything that would call Paystack with live keys.</p></div>
+</section>
+
+<p class="nohits" id="nohits">No section matches that filter.</p>
+</main>
+</div>
+
+<footer><p>CooperativeOS developer guide · written from the code in <code>backend/</code>, <code>frontend/</code> and <code>mobile/</code> as of December 2026. If something here is wrong, the code wins: fix this page.</p></footer>
+
+<script>
+{
+const apps=[
+ ['core','Tenancy machinery and cross-cutting plumbing.',['context.py thread-local tenant + use_tenant()','models.py TenantScopedModel, TenantManager, AppendOnlyModel','tenancy.py / middleware.py / views.py tenant resolution','permissions.py officer checks, lapse gate','entitlements.py plan features','media.py / media_views.py signed private media','admin_site.py platform-only admin','checks.py deploy checks · public_views.py public endpoints · reference_data.py countries, states, LGAs']],
+ ['tenants','The Cooperative (tenant root), its KYC, bank-detail changes and public page.',['Cooperative, CooperativeVerification, CooperativeDocument, BankDetailChange','services.provision_cooperative(), set_cooperative_status(), propose/apply_bank_detail_change()','verification.py checklist, submit, approve, require_verified()','public_page.py /c/<slug> and the ranked directory','platform_service.py cross-tenant overview']],
+ ['accounts','People, roles, memberships, auth, joining, data rights.',['User (email or phone), Role, Membership, MemberDocument, MemberBankChange, JoinRequest, AccessCode, AccountDeletionRequest','identity.py E.164 phones, EmailOrPhoneBackend','auth_views.py login, reset, access codes, email verify','join_services.py society signup, join requests, last-officer guard','member_views.py /me/… self-service','data_rights.py export zip, deletion per privacy notice','verification.py member badge decisions']],
+ ['ledger','The double-entry, append-only system of record.',['Account, Journal, LedgerEntry, InternalTransfer','services.post_journal(), reverse_journal(), account_balance(), member_balance(), member_statement(), record_internal_transfer()','Read-only viewsets; CSV export of entries']],
+ ['contributions','What members pay and each payment.',['ContributionType (frequency, kind, expected amount, GL account), Contribution (pending / confirmed / reversed)','services.record_contribution(), initiate_contribution(), confirm_contribution(), reverse_contribution()']],
+ ['payments','Paystack integration, webhooks, reconciliation, wallet and payouts.',['ProviderAccount, PaymentEvent, WalletTopUp, Payout, Bank','providers.py Paystack and Flutterwave adapters (signature, normalise, initialise, verify, transfer)','services.py ingest_webhook, reconcile_event, initialize/verify_payment, send_payout, recheck_payout, withdraw_wallet, wallet top-up, invoice payments','fees.py Paystack pricing and gross-up']],
+ ['loans','Loan products, applications, disbursement, schedules, repayments.',['LoanProduct, Loan, RepaymentInstalment, LoanRepayment','services.py approve_loan, disburse_loan(_electronically), build_schedule, record/initiate/confirm_loan_repayment, reverse_repayment, transfer claims','amortization.py flat-rate schedules','health.py / verification.py consistency and disbursement evidence']],
+ ['savings','Savings products, member goals, withdrawals.',['SavingsProduct, SavingsGoal, Withdrawal','services.available_balance(), request_withdrawal(), pay_withdrawal(), request_own_withdrawal()','Gated by the savings_plans feature (withdrawals never)']],
+ ['dividends','Surplus distribution to members.',['DividendDeclaration, DividendAllocation','services.distributable_surplus(), declare_dividend(), request_posting(), post_dividend(), reverse_dividend()']],
+ ['governance','Meetings, attendance, resolutions, voting.',['Meeting, Attendance, Resolution, Vote (append-only)','services.open_resolution(), cast_vote() (active full members, window, one ballot; optional weighting by share capital), tally(), close_resolution()','reminders.py meeting reminders']],
+ ['communications','Email, SMS, notifications, announcements, bulk member email.',['ChannelPreference, Announcement, Notification, MemberEmail(+Recipient), SmsMessage','email.py send_branded_email() and every transactional template','sms.py Termii / console / locmem backends','services.broadcast(), notify(), notify_member()','receipts.py, member_mailing.py, formatting.py']],
+ ['approvals','Maker-checker for sensitive actions.',['ApprovalRequest (action, object_id, status, maker, checker)','services.submit_request(), decide_request(), _execute()','GET /approvals/policy/ tells the UI what needs approval']],
+ ['audit','Immutable who/what/when log.',['AuditLog (append-only, nullable cooperative)','services.record_action()']],
+ ['risk','Fraud screening, holds and member witnesses.',['RiskAlert, WitnessNotice','rules.py thresholds and rules (pure, no writes)','services.screen(), release(), block(), dismiss(), blocking_reason()','witnesses.py, signals.py']],
+ ['reports','Derived dashboards, statements and exports. No models.',['services.dashboard(), arrears_report(), contribution_summary(), contributions_trend(), send_arrears_reminders()','financials.py trial balance, income statement, balance sheet','pdf.py member statement PDF (reportlab) · activity_report.py period PDF','csv_export.py']],
+ ['platform_admin','Everything Startup Ripple runs: billing, onboarding, ops, site content.',['Plan, Subscription, Invoice, OnboardingItem, Domain, ProviderStatus/Check, Incident, SupportTicket, PlatformProfile, NotificationTemplate, PlatformTeamMember, SiteContent and items, LegalDocument, PlatformEmail, FeaturedPackage/Placement, AppDownloadTally','billing.py the billing cycle · services.py analytics','featured.py, mailing.py, public_views.py (invoice pay link), renew_views.py']],
+ ['referrals','Refer and earn.',['ReferralProgram, Referrer, Referral, Commission, ReferralPayout','services.attach_at_signup(), credit_for_invoice(), request_payout(), mark_payout_paid()']],
+ ['config','Project settings and URLs (not an app).',['settings/base.py shared · dev.py SQLite, console mail · prod.py env-driven, MySQL, hardened','urls.py admin, API, media, SPA catch-all (last)','api.py every API route']],
+];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('appcards').innerHTML=apps.map(([n,d,l])=>`<div class="card"><h4><code>${n}/</code></h4><p>${esc(d)}</p><ul>${l.map(x=>{const i=x.indexOf(' ');const head=x.slice(0,i);return /\.py$/.test(head)?`<li><code>${esc(head)}</code> ${esc(x.slice(i+1))}</li>`:`<li>${esc(x)}</li>`}).join('')}</ul></div>`).join('');
+
+const api=[
+ ['Auth and account',[
+  ['POST','auth/token/','Sign in with email or phone; returns a token'],
+  ['POST','auth/password-reset/','Email a reset link, or text an access code'],
+  ['POST','auth/password-reset/confirm/','Set a new password from a link'],
+  ['POST','auth/access-code/','Choose a password with an access code'],
+  ['POST','auth/verify-email/ · me/verify-email/','Confirm an address · resend the link'],
+  ['GET','me/','Current user with memberships, roles, is_officer, is_privileged, plan, features'],
+  ['POST','me/password/','Change own password'],
+ ]],
+ ['Member self-service (/me/)',[
+  ['GET PATCH','me/profile/','Own profile, KYC fields, photo'],
+  ['CRUD','me/documents/','Own KYC documents'],
+  ['GET POST','me/loans/','Own loans; POST applies'],
+  ['GET POST','me/loans/{id}/repay-quote/ · repay-initiate/ · repay-verify/','Online repayment with the fee shown first'],
+  ['POST','me/loans/{id}/start-transfer/ · report-transfer/ · cancel-transfer/','Repay by direct bank transfer'],
+  ['GET','me/loan-products/ · me/savings-products/','Catalogues'],
+  ['CRUD','me/savings-goals/','Own savings goals'],
+  ['GET','me/dividends/','Own allocations'],
+  ['GET POST','me/withdrawals/','Ask for own savings back'],
+  ['GET POST','me/witness-checks/ · {id}/object/','Large payments to witness; object'],
+  ['GET POST','me/join-requests/','Join another society'],
+  ['GET','me/data-export/','Everything held about you, as a zip'],
+  ['GET POST DELETE','me/deletion-request/','Ask for or cancel account deletion'],
+  ['GET POST PATCH','me/referrer/ · me/referrer/payouts/','Refer and earn'],
+ ]],
+ ['Console: members and society',[
+  ['CRUD','members/','Register; filters by status'],
+  ['GET','members/{id}/statement/','Dated statement'],
+  ['POST','members/import/','Bulk CSV import with per-row errors'],
+  ['POST','members/{id}/verify/ · unverify/ · access-code/ · convert-to-member/','Officer actions'],
+  ['CRUD','member-documents/ · roles/','KYC documents · roles'],
+  ['GET POST','join-requests/ · {id}/approve/ · reject/','Admit applicants'],
+  ['GET POST','deletion-requests/ · {id}/complete/','Complete erasure once settled'],
+  ['GET PATCH','cooperatives/{id}/','Society profile'],
+  ['POST','cooperatives/{id}/propose-bank-details/ · connect-settlement-account/','Collection account (two officers) · Paystack subaccount'],
+  ['GET POST','verification/ · verification/submit/ · cooperative-documents/','Society KYC'],
+ ]],
+ ['Console: money',[
+  ['CRUD','contribution-types/','What members pay'],
+  ['GET POST','contributions/ · record/ · initiate/ · verify/ · {id}/reverse/ · export/','Contributions'],
+  ['GET','accounts/ · journals/ · ledger-entries/ · ledger-entries/export/','Read-only ledger'],
+  ['GET POST','internal-transfers/','Move money between own asset accounts'],
+  ['GET','payment-events/ · summary/','Reconciliation; POST {id}/rematch/, rematch-all/'],
+  ['CRUD','provider-accounts/','PSP subaccounts'],
+  ['GET POST','wallet/ · topup/ · verify/ · withdraw/','Disbursement wallet'],
+  ['GET POST','payouts/ · {id}/recheck/ · recheck-all/','Outbound transfers'],
+  ['CRUD','loan-products/ · loans/','Loan book'],
+  ['POST','loans/{id}/approve/ · reject/ · disburse/ · pay-electronically/ · repay/ · refresh-destination/ · recheck-disbursement/','Loan actions'],
+  ['GET POST','loans/health/ · {id}/fix-health/ · {id}/disbursement/','Consistency and evidence'],
+  ['GET POST','loan-repayments/ · {id}/confirm/ · reject/','Verify member-reported transfers'],
+  ['CRUD','savings-products/ · savings-goals/ · withdrawals/','Savings'],
+  ['GET POST','dividends/ · surplus/ · {id}/request-posting/ · {id}/reverse/','Dividends'],
+  ['GET POST','approvals/ · policy/ · {id}/approve/ · reject/','Maker-checker queue'],
+  ['GET','fee-quote/?amount=','What paying online costs'],
+ ]],
+ ['Console: governance, comms, reports',[
+  ['CRUD','meetings/ · attendances/','Meetings and attendance'],
+  ['CRUD POST','resolutions/ · {id}/open/ · close/ · vote/ · results/','Resolutions and voting'],
+  ['CRUD POST','announcements/ · {id}/send/','Broadcast'],
+  ['CRUD POST','member-emails/ · preview/ · {id}/test/ · send/ · retry-failed/ · recipients/','Bulk email to members'],
+  ['GET POST','notifications/ · {id}/read/','In-app notifications'],
+  ['GET','audit-logs/','Audit trail'],
+  ['GET','reports/dashboard/ · activity/ · arrears/ · contribution-summary/','Dashboards'],
+  ['GET','reports/trial-balance/ · income-statement/ · balance-sheet/ (+ -csv)','Financial statements'],
+  ['GET','reports/statement-pdf/?membership= · activity-report-pdf/','PDFs'],
+  ['POST','reports/send-arrears-reminders/','Remind members in arrears'],
+  ['GET POST','featured/ · featured/purchase/ · featured/verify/','Buy a directory placement'],
+  ['POST','subscription/renew/','Renew (allowed while lapsed)'],
+ ]],
+ ['Platform (platform admins only)',[
+  ['GET POST','cooperatives/ · {id}/suspend/ · reactivate/ · offboard/ · impersonate/ · health-check/','Tenant lifecycle and support'],
+  ['GET','platform/overview/ · analytics/ · billing/ · attention/ · health/ · fleet-health/ · payment-monitor/ · audit-stream/ · site-activity/ · member-search/ · export/','Cross-tenant reporting'],
+  ['GET PATCH','platform/profile/','Platform settings singleton'],
+  ['GET POST','platform-verifications/ · {id}/approve/ · request-changes/','Society KYC queue'],
+  ['GET POST','platform-risk-alerts/ · summary/ · {id}/release/ · block/ · dismiss/','Fraud review'],
+  ['CRUD','plans/ · subscriptions/ · invoices/ (next-number, mark-paid, recheck)','Billing'],
+  ['CRUD','onboarding-items/ (advance) · domains/ (verify) · provider-status/ (record) · incidents/ (resolve) · support-tickets/ (close, reopen)','Operations'],
+  ['CRUD','notification-templates/ (preview) · platform-team/ · platform-users/ (set-password, send-reset-link, activity)','People and templates'],
+  ['CRUD','platform-emails/ · platform-legal/ · featured-packages/ · featured-placements/ (grant, cancel, recheck) · featured-settings/','Content and marketing'],
+  ['CRUD','platform-referrers/ · platform-referral-payouts/ · platform-commissions/ · platform-referral-program/','Referrals'],
+ ]],
+ ['Public (no auth) and webhooks',[
+  ['GET','public/branding/ · plans/ · plan-catalogue/ · site-content/ · reference/ · reference/subdivisions/{code}/','Marketing site data'],
+  ['GET','public/legal/ · public/legal/{slug}/','Policy pages'],
+  ['GET','public/societies/?q= · societies/{slug}/ · directory/ · directory/top/','Find a cooperative'],
+  ['POST','public/apply/','A society signs up'],
+  ['GET POST','public/join/ · public/join/{code}/','Ask to join · invite link lookup'],
+  ['GET POST','public/invoice/{token}/ · public/invoice/verify/','Pay a subscription invoice from email'],
+  ['POST','public/account-deletion/ · confirm/','Deletion without the app (Google Play requirement)'],
+  ['GET POST','public/referral-program/ · public/refer/','Referral terms · sign up to refer'],
+  ['GET','public/app/{platform}/','Count a download, redirect to APK or store'],
+  ['POST','webhooks/paystack/ · webhooks/flutterwave/','Signature-verified, idempotent'],
+  ['GET','reference/','Lookups for signed-in screens'],
+ ]],
+];
+document.getElementById('apitables').innerHTML=api.map(([h,rows])=>`<h3>${esc(h)}</h3><div class="tw"><table class="stack"><thead><tr><th>Method</th><th>Path</th><th>Purpose</th></tr></thead><tbody>${rows.map(([m,p,d])=>`<tr><td><span class="tag">${esc(m)}</span></td><td><code>${esc(p)}</code></td><td>${esc(d)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+
+const secs=[...document.querySelectorAll('main section')];
+const toc=document.getElementById('toc'),chips=document.getElementById('chips');
+toc.innerHTML=secs.map(s=>`<li><a href="#${s.id}">${esc(s.dataset.t)}</a></li>`).join('');
+chips.innerHTML=secs.map(s=>`<a href="#${s.id}">${esc(s.dataset.t)}</a>`).join('');
+
+const filter=v=>{
+ const q=v.trim().toLowerCase();let hits=0;
+ secs.forEach((s,i)=>{const m=!q||s.textContent.toLowerCase().includes(q);s.classList.toggle('hide',!m);if(m)hits++;
+  toc.children[i].style.display=m?'':'none';chips.children[i].style.display=m?'':'none';});
+ document.getElementById('nohits').style.display=hits?'none':'block';
+};
+const q1=document.getElementById('q'),q2=document.getElementById('q2');
+q1.addEventListener('input',()=>{q2.value=q1.value;filter(q1.value)});
+q2.addEventListener('input',()=>{q1.value=q2.value;filter(q2.value)});
+
+document.querySelectorAll('pre').forEach(p=>{
+ const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';
+ b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(p.querySelector('code').innerText);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1600)});
+ p.appendChild(b);
+});
+
+const links=[...toc.querySelectorAll('a')];
+const spy=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}})},{rootMargin:'-20% 0px -70% 0px'});
+secs.forEach(s=>spy.observe(s));
+}
+</script>
+</body>
+</html>

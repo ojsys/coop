@@ -10,9 +10,11 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 
 from core.media_views import serve_media, serve_private_media
-from core.views_web import share_card, spa_index
+from core.views_web import dev_docs, share_card, spa_index
 
 urlpatterns = [
+    # Staff-only developer guide; before admin/ so the admin does not 404 it.
+    path('admin/dev-docs/', dev_docs, name='dev-docs'),
     path('admin/', admin.site.urls),
     path('api/v1/', include('config.api')),
     path('api-auth/', include('rest_framework.urls')),  # browsable API login

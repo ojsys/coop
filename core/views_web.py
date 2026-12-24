@@ -17,6 +17,7 @@ from html import escape
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.admin.views.decorators import staff_member_required
 from django.http import Http404, HttpResponse
 from django.views.decorators.cache import never_cache
 
@@ -104,4 +105,27 @@ def share_card(request):
 
     response = HttpResponse(card_bytes(), content_type="image/jpeg")
     response["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
+# The developer guide: an onboarding handbook for engineers, kept beside the
+# code it describes. It explains the security controls and fraud thresholds,
+# so it is not public: any active staff account may read it. Staff is a lower
+# bar than the admin itself, which also needs is_platform_admin (see
+# core.admin_site). That lets a new developer be given a staff account with no
+# permissions — enough to read this page, not enough to enter the admin.
+#
+# Served as a raw file, not rendered as a template: the page holds code samples
+# whose braces Django's template engine would try to parse. It lives under
+# templates/, which nothing serves directly, never under a static directory.
+DEV_DOCS = Path(settings.BASE_DIR) / "templates" / "dev_docs" / "index.html"
+
+
+@never_cache
+@staff_member_required
+def dev_docs(request):
+    """The developer guide, for logged-in active staff only."""
+    response = HttpResponse(DEV_DOCS.read_text(encoding="utf-8"),
+                            content_type="text/html")
+    response["X-Robots-Tag"] = "noindex, nofollow"
     return response
