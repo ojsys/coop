@@ -431,3 +431,145 @@ def run_billing_cycle(*, dry_run: bool = False, cooperative=None,
                                verb="suspend_unpaid", actor=None)
 
     return report
+
+
+# ── Free-trial promotions ───────────────────────────────────────────────────
+# Granted to every society that is not paying, at once, so the platform team
+# can run a promotion without editing subscriptions one by one. Paying
+# (ACTIVE) subscriptions are never touched: a promo must not stop a paying
+# customer's billing. A society that had lapsed starts clean: its unpaid
+# invoices are voided (kept on record, never deleted) and, if the billing
+# cycle suspended it for non-payment, it is reactivated. A suspension a
+# member of staff made by hand is left alone — it may be for fraud or
+# compliance, which a promotion has no business overriding.
+PROMO_MAX_DAYS = 366
+
+
+class PromoTrialError(ValueError):
+    """A promo end date that cannot be granted."""
+
+
+def _suspended_for_non_payment(cooperative) -> bool:
+    """Whether the society's latest status change was the billing suspension."""
+    from audit.models import AuditLog
+
+    latest = (AuditLog.all_objects
+              .filter(cooperative=cooperative,
+                      action__in=["cooperative.suspend",
+                                  "cooperative.suspend_unpaid"])
+              .order_by("-created_at", "-id").first())
+    return latest is not None and latest.action == "cooperative.suspend_unpaid"
+
+
+def grant_promo_trial(until: date, *, actor=None, dry_run: bool = False,
+                      today: date | None = None) -> dict:
+    """Put every non-paying society on a free trial that runs until ``until``.
+
+    * A trial ending earlier is extended to ``until``; one already ending on
+      or after it is left alone.
+    * A past-due or cancelled subscription, or an expired trial, restarts as
+      a trial from today until ``until``.
+    * A live society with no subscription yet is given one.
+    * Their unpaid invoices are voided, and a billing suspension is lifted.
+
+    Prospective and closed societies are skipped. Returns a report of what
+    changed — or, with ``dry_run``, what would change — and writes nothing
+    in a dry run.
+    """
+    from django.db import transaction
+
+    from audit.services import record_action
+    from tenants.models import Cooperative
+    from tenants.services import set_cooperative_status
+
+    today = today or timezone.localdate()
+    if until <= today:
+        raise PromoTrialError("The promo must end after today.")
+    if until > today + timedelta(days=PROMO_MAX_DAYS):
+        raise PromoTrialError(
+            f"A promo can run for at most {PROMO_MAX_DAYS} days.")
+
+    report = {"until": until.isoformat(), "dry_run": dry_run,
+              "extended": [], "restarted": [], "started": [],
+              "already_longer": [], "paying": [], "no_plan": [],
+              "voided_invoices": [], "reactivated": [], "left_suspended": []}
+    live = [Cooperative.Status.ACTIVE, Cooperative.Status.SUSPENDED]
+
+    with transaction.atomic():
+        coops = list(Cooperative.objects.filter(status__in=live)
+                     .select_for_update().order_by("name"))
+        subs = {s.cooperative_id: s for s in
+                Subscription.objects.select_for_update()
+                .filter(cooperative_id__in=[c.id for c in coops])
+                .select_related("plan")}
+
+        for coop in coops:
+            sub = subs.get(coop.id)
+            if sub is not None and sub.status == Subscription.Status.ACTIVE:
+                report["paying"].append(coop.name)
+                continue
+
+            before = ({"status": sub.status,
+                       "current_period_end": str(sub.current_period_end)}
+                      if sub else None)
+            if sub is None:
+                if plan_for(coop) is None:
+                    report["no_plan"].append(coop.name)
+                    continue
+                kind = "started"
+            elif (sub.status == Subscription.Status.TRIAL
+                  and not is_lapsed(sub, today=today)):
+                if sub.current_period_end and sub.current_period_end >= until:
+                    report["already_longer"].append(coop.name)
+                    continue
+                kind = "extended"
+            else:
+                kind = "restarted"
+            report[kind].append(coop.name)
+
+            unpaid = list(_outstanding(coop))
+            report["voided_invoices"] += [i.number for i in unpaid]
+            suspended = coop.status == Cooperative.Status.SUSPENDED
+            reactivate = suspended and _suspended_for_non_payment(coop)
+            if reactivate:
+                report["reactivated"].append(coop.name)
+            elif suspended:
+                report["left_suspended"].append(coop.name)
+
+            if dry_run:
+                continue
+
+            if sub is None:
+                sub = ensure_subscription(coop, today=today)
+            elif kind == "restarted":
+                sub.current_period_start = today
+            sub.status = Subscription.Status.TRIAL
+            sub.current_period_end = until
+            # The 7/3/1-day "trial ends" emails count down to the new date.
+            sub.trial_reminded_days = None
+            sub.save(update_fields=["status", "current_period_start",
+                                    "current_period_end",
+                                    "trial_reminded_days", "updated_at"])
+            record_action(
+                cooperative=coop, actor=actor,
+                action="subscription.promo_trial", entity=sub,
+                before=before,
+                after={"status": sub.status,
+                       "current_period_end": str(until)})
+
+            for invoice in unpaid:
+                old = invoice.status
+                invoice.status = Invoice.Status.VOID
+                invoice.save(update_fields=["status", "updated_at"])
+                record_action(
+                    cooperative=coop, actor=actor,
+                    action="invoice.void_promo", entity=invoice,
+                    before={"status": old}, after={"status": invoice.status})
+
+            if reactivate:
+                set_cooperative_status(coop, Cooperative.Status.ACTIVE,
+                                       verb="reactivate", actor=actor)
+
+        if dry_run:
+            transaction.set_rollback(True)
+    return report

@@ -55,6 +55,32 @@ class SubscriptionViewSet(PlatformViewSetBase):
     def get_queryset(self):
         return Subscription.objects.select_related("cooperative", "plan")
 
+    @action(detail=False, methods=["post"], url_path="promo-trial")
+    def promo_trial(self, request):
+        """Put every non-paying society on a free trial until a date.
+
+        ``{"until": "YYYY-MM-DD", "dry_run": true}`` previews the change; the
+        same call without ``dry_run`` applies it. Paying societies are never
+        touched. See :func:`platform_admin.billing.grant_promo_trial`.
+        """
+        from rest_framework import serializers as drf
+
+        from platform_admin.billing import PromoTrialError, grant_promo_trial
+
+        class PromoInput(drf.Serializer):
+            until = drf.DateField()
+            dry_run = drf.BooleanField(default=False)
+
+        data = PromoInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            report = grant_promo_trial(
+                data.validated_data["until"], actor=request.user,
+                dry_run=data.validated_data["dry_run"])
+        except PromoTrialError as exc:
+            return Response({"until": [str(exc)]}, status=400)
+        return Response(report)
+
 
 class InvoiceViewSet(PlatformViewSetBase):
     serializer_class = InvoiceSerializer
