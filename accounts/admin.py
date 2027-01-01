@@ -262,6 +262,38 @@ class MembershipAdminForm(forms.ModelForm):
                       "the code, not the name.",
         )
 
+    def clean_full_name(self):
+        value = (self.cleaned_data.get("full_name") or "").strip()
+        if self.instance.pk and not value and self.instance.user.full_name:
+            raise forms.ValidationError("A member needs a name.")
+        return value
+
+    def clean_phone(self):
+        """The phone is also how they sign in, so hold it to the API's rules."""
+        from accounts.identity import (IdentityError, normalize_phone,
+                                       region_for)
+
+        raw = (self.cleaned_data.get("phone") or "").strip()
+        if not self.instance.pk:
+            return raw
+        user = self.instance.user
+        if raw == (user.phone or ""):       # untouched, even if it is an old
+            return raw                      # one that would not pass today
+        try:
+            value = normalize_phone(raw, region_for(self.instance.cooperative))
+        except IdentityError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+        if value is None:
+            if not user.email:
+                raise forms.ValidationError(
+                    "A phone number is needed: this person has no email to "
+                    "sign in with.")
+            return ""
+        if User.objects.filter(phone=value).exclude(pk=user.pk).exists():
+            raise forms.ValidationError(
+                "That phone number already belongs to another account.")
+        return value
+
     def _figure_shown(self, name, current):
         """What the page said this figure was when it was opened."""
         raw = self.data.get(self.add_initial_prefix(name))
@@ -327,25 +359,32 @@ class MembershipAdminForm(forms.ModelForm):
         return cleaned
 
     def save(self, commit=True):
-        """Persist the mirrored User fields alongside the membership.
-
-        Only touched when they actually changed, so saving a membership whose
-        person is unchanged does not write to the User table — and two officers
-        editing different memberships of the same person cannot clobber each
-        other's unrelated edits.
-        """
+        """The admin always saves with ``commit=False`` and then saves the
+        object itself, so it calls ``save_linked`` from save_model."""
         membership = super().save(commit=commit)
+        if commit:
+            self.save_linked(membership)
+        return membership
 
-        user = membership.user if membership.pk else None
-        if user is None or not commit:
-            return membership
+    def save_linked(self, membership):
+        """Persist what a membership edit changes on other records.
 
+        The mirrored User fields are only touched when they actually changed,
+        so saving a membership whose person is unchanged does not write to the
+        User table — and two officers editing different memberships of the same
+        person cannot clobber each other's unrelated edits.
+        """
+        user = membership.user
         changed = []
         for field in ("full_name", "phone"):
             if field not in self.fields or self.fields[field].disabled:
                 continue
-            value = self.cleaned_data.get(field, "")
-            if value != getattr(user, field):
+            # Pointed at a different person: the name and phone on the page
+            # are the previous one's, and must not be written onto them.
+            if "user" in self.changed_data:
+                continue
+            value = self.cleaned_data.get(field) or ""
+            if value != (getattr(user, field) or ""):
                 setattr(user, field, value)
                 changed.append(field)
         if changed:
@@ -359,7 +398,6 @@ class MembershipAdminForm(forms.ModelForm):
             from loans.services import refresh_pending_destinations
 
             refresh_pending_destinations(membership)
-        return membership
 
 
 @admin.register(Membership)
@@ -459,6 +497,7 @@ class MembershipAdmin(TwoFactorRequiredMixin, TenantScopedModelAdmin):
         # Keep the stored figure in this save; set_member_balances changes it.
         obj.share_capital = form.initial["share_capital"]
         super().save_model(request, obj, form, change)
+        form.save_linked(obj)
         if form.balance_edit:
             try:
                 set_member_balances(
