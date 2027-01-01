@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import pytest
 
-from accounts.models import Membership, User
+from accounts.models import MemberDocument, Membership, User
 from audit.models import AuditLog
 from contributions.services import record_contribution
 from ledger.models import Journal
@@ -62,6 +62,11 @@ def open_page(client, member):
     for formset in resp.context["inline_admin_formsets"]:
         for bound in formset.formset.management_form:
             data[bound.html_name] = bound.value()
+        for row in formset.formset.forms:
+            for bound in row:
+                if bound.name not in ("file", "DELETE"):
+                    value = bound.value()
+                    data[bound.html_name] = "" if value is None else value
     return data
 
 
@@ -86,6 +91,39 @@ def test_both_figures_can_be_corrected(client, operator, saved):
     assert log.before == {"share_capital": "250000.00",
                           "savings_balance": "5000.00"}
     assert balance_sheet(saved.cooperative)["balanced"]
+
+
+def add_document(member, **extra):
+    return MemberDocument.all_objects.create(
+        cooperative=member.cooperative, membership=member, doc_type="id",
+        file="member_documents/id.pdf", **extra)
+
+
+def test_a_member_with_documents_can_be_saved(client, operator, saved):
+    doc = add_document(saved)
+    data = open_page(client, saved)
+    assert str(data["documents-0-id"]) == str(doc.pk)
+    data.update({"new_savings_balance": "7500", "balance_reason": "x",
+                 "documents-0-label": "NIN slip"})
+
+    assert client.post(url(saved), data).status_code == 302
+
+    assert figures(saved)[1] == Decimal("7500")
+    doc.refresh_from_db()
+    assert doc.label == "NIN slip" and doc.file.name
+
+
+def test_a_document_of_another_member_cannot_be_slipped_in(
+        client, operator, saved, make_member):
+    add_document(saved)
+    other = add_document(make_member(), label="Theirs")
+    data = open_page(client, saved)
+    data.update({"documents-0-id": other.pk, "documents-0-label": "Taken"})
+
+    client.post(url(saved), data)
+
+    other.refresh_from_db()
+    assert other.label == "Theirs" and other.membership_id != saved.pk
 
 
 def test_saving_something_else_leaves_the_balances_alone(

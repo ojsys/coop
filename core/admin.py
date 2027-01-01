@@ -18,6 +18,7 @@ additionally require 2FA (:class:`TwoFactorRequiredMixin`).
 from __future__ import annotations
 
 from django.contrib import admin
+from django.forms.models import BaseInlineFormSet
 
 
 class UnscopedAdminMixin:
@@ -147,8 +148,26 @@ class TenantScopedModelAdmin(UnscopedAdminMixin, admin.ModelAdmin):
     """Base for any model inheriting ``core.models.TenantScopedModel``."""
 
 
+class TenantScopedInlineFormSet(BaseInlineFormSet):
+    """Check each row's hidden id against the rows actually on the page.
+
+    Django checks it through the model's default manager, which here is the
+    tenant-scoping one: with no tenant bound it finds nothing, so a parent with
+    even one existing child could never be saved. And because the error belongs
+    to a hidden field, the page said only "Please correct the error below".
+    """
+
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        pk = self.model._meta.pk.name
+        if hasattr(form.fields.get(pk), "queryset"):
+            form.fields[pk].queryset = self.get_queryset()
+
+
 class TenantScopedTabularInline(UnscopedAdminMixin, admin.TabularInline):
     """Tabular inline for tenant-scoped children."""
+
+    formset = TenantScopedInlineFormSet
 
     def get_queryset(self, request):
         # The mixin replaces InlineModelAdmin.get_queryset, so re-apply the
@@ -161,6 +180,8 @@ class TenantScopedTabularInline(UnscopedAdminMixin, admin.TabularInline):
 
 class TenantScopedStackedInline(UnscopedAdminMixin, admin.StackedInline):
     """Stacked inline for tenant-scoped children."""
+
+    formset = TenantScopedInlineFormSet
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
