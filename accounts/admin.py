@@ -19,7 +19,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth import forms as auth_forms
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.db.models import DecimalField, Q, Sum, Value
@@ -184,6 +184,17 @@ class MembershipAdminForm(forms.ModelForm):
         max_length=20, required=False,
         help_text="Stored on their user record, so it is the same in every "
                   "cooperative they belong to.")
+    # Savings are the sum of the member's ledger lines, not a column. Setting
+    # them here posts an adjustment for the difference (accounts.balance_edits).
+    new_savings_balance = forms.DecimalField(
+        label="Savings balance", max_digits=16, decimal_places=2, min_value=0,
+        required=False, show_hidden_initial=True,
+        help_text="Corrects the record; no money moves. The change shows on "
+                  "the member's statement as \u201cBalance adjustment\u201d.")
+    balance_reason = forms.CharField(
+        label="Reason for balance change", max_length=255, required=False,
+        help_text="Needed when share capital or savings change. Kept in the "
+                  "audit log, which the society's office-holders can read.")
 
     class Meta:
         model = Membership
@@ -203,6 +214,14 @@ class MembershipAdminForm(forms.ModelForm):
                 self.fields[name].disabled = True
                 self.fields[name].help_text = (
                     "Available once the membership has been saved.")
+
+        if self.instance.pk:
+            self.fields["new_savings_balance"].initial = (
+                self.instance.savings_balance.quantize(Decimal("0.01")))
+            if "share_capital" in self.fields:
+                # The page carries the figure it showed, so an edit made from
+                # an old page is refused rather than undoing a newer one.
+                self.fields["share_capital"].show_hidden_initial = True
 
         self._configure_bank_code()
 
@@ -243,10 +262,52 @@ class MembershipAdminForm(forms.ModelForm):
                       "the code, not the name.",
         )
 
+    def _figure_shown(self, name, current):
+        """What the page said this figure was when it was opened."""
+        raw = self.data.get(self.add_initial_prefix(name))
+        if raw in (None, ""):
+            return current
+        return self.fields[name].to_python(raw)
+
+    def _clean_balances(self, cleaned):
+        """Work out ``balance_edit``: the arguments for set_member_balances."""
+        self.balance_edit = {}
+        for name, key, label, current in (
+            ("share_capital", "share_capital", "Share capital",
+             Decimal(self.instance.share_capital)),
+            ("new_savings_balance", "savings_balance", "The savings balance",
+             Decimal(self.instance.savings_balance)),
+        ):
+            value = cleaned.get(name)
+            if value is None:       # left blank, invalid, or not on the form
+                continue
+            shown = self._figure_shown(name, current)
+            if value == shown:
+                continue
+            if shown != current:
+                self.add_error(name, (
+                    f"{label} is now {current:,.2f}, not {shown:,.2f}: it "
+                    f"changed after you opened this page. Reload the page and "
+                    f"try again."))
+                continue
+            if (name == "share_capital" and value > 0
+                    and cleaned.get("kind") == Membership.Kind.NON_MEMBER):
+                self.add_error(name, "Non-members hold no shares.")
+                continue
+            if value < 0:           # share_capital: the column allows it
+                self.add_error(name, "This cannot be less than zero.")
+                continue
+            self.balance_edit[key] = value
+            self.balance_edit[f"expected_{key}"] = shown
+        if self.balance_edit and not cleaned.get("balance_reason"):
+            self.add_error("balance_reason",
+                           "Say why the share capital or savings are changing.")
+
     def clean(self):
         cleaned = super().clean()
         if not self.instance.pk:
             return cleaned
+        self._clean_balances(cleaned)
         if not ({"role", "status"} & set(self.changed_data or ())):
             return cleaned
 
@@ -371,6 +432,43 @@ class MembershipAdmin(TwoFactorRequiredMixin, TenantScopedModelAdmin):
             obj.user.email,
             reverse("admin:accounts_user_change", args=[obj.user_id]),
         )
+
+    def get_fieldsets(self, request, obj=None):
+        """Offer the balance fields only where they can be used: not while
+        adding a member, nor on the read-only page (no 2FA), which shows the
+        plain savings figure instead."""
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None or not self.has_change_permission(request, obj):
+            return fieldsets
+        swap = {"savings_balance": ("new_savings_balance", "balance_reason")}
+        return [
+            (title, {**options, "fields": tuple(
+                name for field in options["fields"]
+                for name in swap.get(field, (field,)))})
+            for title, options in fieldsets
+        ]
+
+    def save_model(self, request, obj, form, change):
+        """Send share capital and savings through the one audited path."""
+        from accounts.balance_edits import (BalanceEditError,
+                                            set_member_balances)
+
+        if not change:
+            return super().save_model(request, obj, form, change)
+
+        # Keep the stored figure in this save; set_member_balances changes it.
+        obj.share_capital = form.initial["share_capital"]
+        super().save_model(request, obj, form, change)
+        if form.balance_edit:
+            try:
+                set_member_balances(
+                    obj, actor=request.user,
+                    reason=form.cleaned_data["balance_reason"],
+                    **form.balance_edit)
+            except BalanceEditError as exc:
+                # Checked in clean(); only a change in between gets here.
+                messages.error(request, f"Balances were not changed. {exc}")
+            obj.refresh_from_db(fields=["share_capital"])
 
     def get_queryset(self, request):
         # Member funds in one aggregate; Membership.savings_balance queries the
