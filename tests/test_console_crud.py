@@ -62,6 +62,42 @@ def test_member_edit_updates_user_and_membership(coop):
     assert m.share_capital == Decimal("5000")
 
 
+def test_share_capital_change_is_audited(coop, member):
+    from audit.models import AuditLog
+
+    admin = _privileged_user(coop)
+    client = _client(admin)
+    logs = AuditLog.all_objects.filter(action="member.share_capital_changed")
+    url = f"/api/v1/members/{member.id}/"
+
+    # The form always sends share capital; unchanged, it is not a change.
+    client.patch(url, {"share_capital": "250000", "occupation": "Trader"},
+                 format="json")
+    assert not logs.exists()
+
+    resp = client.patch(url, {"share_capital": "300000.5"}, format="json")
+    assert resp.status_code == 200, resp.content
+    log = logs.get()
+    assert log.actor == admin and log.cooperative == coop
+    assert (log.entity_type, log.entity_id) == ("Membership", str(member.pk))
+    assert log.before == {"share_capital": "250000.00"}
+    assert log.after == {"share_capital": "300000.50"}
+
+
+def test_share_capital_is_not_saved_if_it_cannot_be_audited(
+        coop, member, monkeypatch):
+    def fail(**kwargs):
+        raise RuntimeError("audit down")
+
+    monkeypatch.setattr("audit.services.record_action", fail)
+    with pytest.raises(RuntimeError):
+        _client(_privileged_user(coop)).patch(
+            f"/api/v1/members/{member.id}/", {"share_capital": "1"},
+            format="json")
+    member.refresh_from_db()
+    assert member.share_capital == Decimal("250000")
+
+
 def test_member_status_change(coop):
     admin = _privileged_user(coop)
     client = _client(admin)

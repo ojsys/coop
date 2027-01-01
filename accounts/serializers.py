@@ -445,9 +445,12 @@ class MembershipSerializer(serializers.ModelSerializer):
         if user_data:
             user.save()
 
+        from django.db import transaction
+
         from accounts.bank_changes import (BANK_FIELDS, mark_changed,
                                            needs_approval,
                                            propose_member_bank_change)
+        from audit.services import record_action
 
         request = self.context.get("request")
         actor = getattr(request, "user", None)
@@ -465,9 +468,19 @@ class MembershipSerializer(serializers.ModelSerializer):
             bank_changed = False
         bank_touched = any(field in validated_data for field in BANK_FIELDS)
 
+        old_shares = instance.share_capital
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
-        instance.save()
+        # Together, so share capital can never change without its audit entry:
+        # it decides the member's dividend, and a weighted vote.
+        with transaction.atomic():
+            instance.save()
+            if instance.share_capital != old_shares:
+                record_action(
+                    cooperative=instance.cooperative, actor=actor,
+                    action="member.share_capital_changed", entity=instance,
+                    before={"share_capital": str(old_shares)},
+                    after={"share_capital": str(instance.share_capital)})
 
         if proposed is not None:
             propose_member_bank_change(instance, actor=actor,
