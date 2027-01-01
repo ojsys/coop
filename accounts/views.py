@@ -10,12 +10,13 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 
 from accounts.models import MemberDocument, Membership, Role
 from accounts.serializers import (
-    MemberDocumentSerializer, MembershipSerializer, RoleSerializer,
-    UserSerializer,
+    MemberBalancesSerializer, MemberDocumentSerializer, MembershipSerializer,
+    RoleSerializer, UserSerializer,
 )
 from core.permissions import IsPrivilegedOfficerOrReadOnly, is_office_holder
 from core.views import TenantScopedViewMixin
 from ledger.services import member_statement
+from tenants.views import IsPlatformAdmin
 
 
 class MeView(viewsets.ViewSet):
@@ -206,6 +207,31 @@ class MembershipViewSet(TenantScopedViewMixin, viewsets.ModelViewSet):
             "texted_to": user.phone if texted else "",
             "detail": f"{detail} It works once, for 72 hours.",
         })
+
+    @action(detail=True, methods=["post"], url_path="set-balances",
+            permission_classes=[IsPlatformAdmin])
+    def set_balances(self, request, pk=None):
+        """Correct a member's share capital and/or savings balance.
+
+        Platform staff only: an officer able to do this could raise a balance
+        and then withdraw it.
+        """
+        from accounts.balance_edits import (BalanceEditError,
+                                            StaleBalanceError,
+                                            set_member_balances)
+
+        membership = self.get_object()
+        serializer = MemberBalancesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            set_member_balances(membership, actor=request.user,
+                                **serializer.validated_data)
+        except StaleBalanceError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        except BalanceEditError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        # Read again: the balance on the first read was annotated before this.
+        return Response(self.get_serializer(self.get_object()).data)
 
     @action(detail=True, methods=["get"])
     def statement(self, request, pk=None):

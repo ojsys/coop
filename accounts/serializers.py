@@ -489,6 +489,27 @@ class MembershipSerializer(serializers.ModelSerializer):
         return instance
 
 
+class MemberBalancesSerializer(serializers.Serializer):
+    """Platform staff setting a member's figures (accounts.balance_edits)."""
+
+    share_capital = serializers.DecimalField(
+        max_digits=14, decimal_places=2, min_value=0, required=False)
+    expected_share_capital = serializers.DecimalField(
+        max_digits=14, decimal_places=2, required=False)
+    savings_balance = serializers.DecimalField(
+        max_digits=16, decimal_places=2, min_value=0, required=False)
+    expected_savings_balance = serializers.DecimalField(
+        max_digits=16, decimal_places=2, required=False)
+    reason = serializers.CharField(max_length=255)
+
+    def validate(self, attrs):
+        for field in ("share_capital", "savings_balance"):
+            if field in attrs and f"expected_{field}" not in attrs:
+                raise serializers.ValidationError({f"expected_{field}": [
+                    "Send the figure being replaced."]})
+        return attrs
+
+
 class MemberSelfSerializer(MembershipSerializer):
     """A member editing their *own* record. They may update their name/phone
     and KYC, but never officer-controlled fields (role, status, member no,

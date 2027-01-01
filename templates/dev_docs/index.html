@@ -1058,6 +1058,7 @@ const api=[
   ['CRUD','members/','Register; filters by status'],
   ['GET','members/{id}/statement/','Dated statement'],
   ['POST','members/import/','Bulk CSV import with per-row errors'],
+  ['POST','members/{id}/set-balances/','Platform admins only: correct share capital or savings. Savings post a journal against 3900 Balance Adjustments; audited with a reason'],
   ['POST','members/{id}/verify/ · unverify/ · access-code/ · convert-to-member/','Officer actions'],
   ['CRUD','member-documents/ · roles/','KYC documents · roles'],
   ['GET POST','join-requests/ · {id}/approve/ · reject/','Admit applicants'],
